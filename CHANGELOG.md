@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Updated to Hytale 0.7.7
+
 ## 1.0.1
 
 - Updated compatibility to Hytale 0.7.6.
