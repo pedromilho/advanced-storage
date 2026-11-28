@@ -1,7 +1,9 @@
 package pedro.advancedstorage;
 
+import com.hypixel.hytale.builtin.crafting.component.CraftingManager;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.*;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.inventory.MaterialQuantity;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.inventory.container.SimpleItemContainer;
 import com.hypixel.hytale.server.core.inventory.container.filter.FilterActionType;
@@ -276,21 +278,43 @@ public final class StorageNetwork {
             dirty(world,p);return true;
         } catch(RuntimeException ex) {container.setItemStackForSlot(slot,seal);restore(target,before);throw ex;}
     }
+    long[] ingredientAvailability(List<MaterialQuantity> inputs) {
+        var available=new long[inputs.size()];
+        if(!active() || inputs.isEmpty()) return available;
+
+        // Reserve earlier ingredients from a copy of the stock, in the same order as crafting.
+        // A stack that matches two ingredient rows can only satisfy each unit once.
+        var entries=seals.stream().flatMap(seal->seal.data.entries.stream()).toList();
+        var stock=entries.stream().mapToInt(entry->entry.count).toArray();
+        for(int i=0;i<inputs.size();i++) {
+            var material=inputs.get(i);
+            int needed=material.getQuantity();
+            for(int j=0;j<stock.length;j++) {
+                if(stock[j]==0 || !CraftingManager.matches(material,entries.get(j).template)) continue;
+                available[i]+=stock[j];
+                int reserved=Math.min(needed,stock[j]);
+                stock[j]-=reserved;
+                needed-=reserved;
+            }
+        }
+        return available;
+    }
+
     /** Plan all ingredient removals before changing any seal or output inventory. */
-    public boolean craft(List<com.hypixel.hytale.server.core.inventory.MaterialQuantity> inputs,List<ItemStack> outputs,ItemContainer destination) {
+    public boolean craft(List<MaterialQuantity> inputs,List<ItemStack> outputs,ItemContainer destination) {
         return processRecipe(inputs,outputs,destination,false);
     }
-    boolean salvage(List<com.hypixel.hytale.server.core.inventory.MaterialQuantity> inputs,List<ItemStack> outputs) {
+    boolean salvage(List<MaterialQuantity> inputs,List<ItemStack> outputs) {
         if(inputs.isEmpty() || outputs.isEmpty()) return false;
         return processRecipe(inputs,outputs,null,true);
     }
-    private boolean processRecipe(List<com.hypixel.hytale.server.core.inventory.MaterialQuantity> inputs,List<ItemStack> outputs,
+    private boolean processRecipe(List<MaterialQuantity> inputs,List<ItemStack> outputs,
                                   ItemContainer destination,boolean outputToNetwork) {
         if(!active() || !outputToNetwork && destination==null && !outputs.isEmpty())return false;
         for(var material:inputs) {
             int remaining=material.getQuantity();
             for(var seal:seals)for(var entry:new ArrayList<>(seal.data.entries)) {
-                if(remaining>0 && com.hypixel.hytale.builtin.crafting.component.CraftingManager.matches(material,entry.template))
+                if(remaining>0 && CraftingManager.matches(material,entry.template))
                     remaining-=seal.data.remove(entry.template,Math.min(remaining,entry.count));
             }
             if(remaining>0)return false;

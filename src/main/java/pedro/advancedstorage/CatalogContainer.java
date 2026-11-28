@@ -1,7 +1,10 @@
 package pedro.advancedstorage;
 
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.inventory.container.SimpleItemContainer;
+import com.hypixel.hytale.server.core.inventory.transaction.ItemStackTransaction;
+import com.hypixel.hytale.server.core.inventory.transaction.MoveTransaction;
 import com.hypixel.hytale.server.core.universe.world.World;
 import java.util.*;
 import java.util.function.*;
@@ -15,6 +18,7 @@ public final class CatalogContainer extends SafeItemContainer {
     StorageNetwork network;
     int writing;
     boolean refreshing;
+    boolean retainingSlots;
     private long networkScans;
     private int projectionReads;
     CatalogView view;
@@ -65,7 +69,7 @@ public final class CatalogContainer extends SafeItemContainer {
             if(!access.getAsBoolean())network.invalid=true;
             var old=items.clone();
             var entries=network.active()?view.select(network.contents()):new ArrayList<StorageNetwork.StoredItem>();
-            if(viewport!=null){
+            if(viewport!=null && !retainingSlots){
                 viewport.setItemCount(entries.size());int start=Math.min(entries.size(),viewport.start());
                 entries=new ArrayList<>(entries.subList(start,Math.min(entries.size(),start+viewport.capacity())));
             }
@@ -85,7 +89,7 @@ public final class CatalogContainer extends SafeItemContainer {
                     items[slot]=identities[slot].withQuantity(quantity);remaining[i]-=quantity;break;
                 }
             }
-            for(int i=0;i<entries.size();i++) {
+            for(int i=0;!retainingSlots && i<entries.size();i++) {
                 var entry=entries.get(i);
                 if(remaining[i]==0 || Arrays.stream(items).anyMatch(s->!ItemStack.isEmpty(s) && s.isStackableWith(entry.template))) continue;
                 for(int slot=0;slot<visibleSlots;slot++) if(ItemStack.isEmpty(items[slot])) {
@@ -128,6 +132,12 @@ public final class CatalogContainer extends SafeItemContainer {
         try {return super.toProtocolMap();} finally {projectionReads--;}
     }
     @Override public ItemStack getItemStack(short slot) {refresh();return super.getItemStack(slot);}
+    @Override protected MoveTransaction<ItemStackTransaction> internal_moveItemStackFromSlot(short slot,int quantity,ItemContainer target,boolean all,boolean filter) {
+        // The client sees the total from the seals, while this projection exposes one transferable stack.
+        var stack=getItemStack(slot);
+        if(!ItemStack.isEmpty(stack)) quantity=Math.min(quantity,stack.getQuantity());
+        return super.internal_moveItemStackFromSlot(slot,quantity,target,all,filter);
+    }
     @Override public SimpleItemContainer clone() {refresh();return new SimpleItemContainer(this);}
     @Override protected boolean cantAddToSlot(short slot,ItemStack incoming,ItemStack existing) {
         if(ItemStack.isEmpty(incoming)) return false;

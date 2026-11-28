@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Added Shift-drag to deposit or withdraw multiple stacks in the Catalog. A deposit can span the inventory and hotbar, and Windows single-player supports starting between slots.
+- Fixed Shift-click withdrawals for entries larger than one stack.
+- Added available/required ingredient counts to recipes.
+
 ## 1.0.2
 
 - Updated to Hytale 0.7.7

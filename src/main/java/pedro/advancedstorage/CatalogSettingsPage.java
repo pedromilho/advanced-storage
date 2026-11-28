@@ -1,5 +1,6 @@
 package pedro.advancedstorage;
 
+import com.hypixel.hytale.builtin.crafting.component.CraftingManager;
 import com.hypixel.hytale.codec.builder.BuilderCodec;
 import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.protocol.SmartMoveType;
@@ -163,16 +164,20 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
                     }
                     return;
                 }
-                if(benchWindow!=null&&from!=benchWindow.getId()) {
+                if(benchWindow!=null&&from!=window.getId()) {
                     var source=sections.values().stream().filter(s->s.nativeId()==from).findFirst().orElse(null);
                     if(source!=null&&NetworkBenches.type(source.container().getItemStack((short)slot))!=null) {
                         for(short target=0;target<benchSlots.getCapacity();target++)if(ItemStack.isEmpty(benchSlots.getItemStack(target))){InventoryUtils.moveItem(ref,from,slot,1,benchWindow.getId(),target,store);return;}
                     }
                 }
+                if(catalog!=null && from!=window.getId()) {
+                    move(from,slot,quantity,window.getId(),catalog.viewport.capacity());
+                    return;
+                }
                 var settings=store.getComponent(ref,PlayerSettings.getComponentType());
                 InventoryUtils.smartMoveItem(ref,from,slot,quantity,SmartMoveType.PutInHotbarOrWindow,settings==null?PlayerSettings.defaults():settings,store);
             }
-        });
+        },!archive);
         if(!archive) {
         commands.append("#RowControls","AdvancedStorage/Library/RowScroll.ui");
         bind(events,CustomUIEventBindingType.Activating,"#RowUp","scroll-up",null);
@@ -237,7 +242,7 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
     }
     void render(UICommandBuilder commands) {
         if(catalog!=null) {
-            if(gestures.holding()) catalog.refresh();else catalog.refreshOrder();
+            if(gestures.holding() || gestures.sweeping()) catalog.refresh();else catalog.refreshOrder();
         } else ((ArchiveContainer)stored).refresh();
         var network=catalog!=null?catalog.network:StorageNetwork.scan(world,origin);
         if(archive) {
@@ -425,16 +430,23 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
         var recipe=selectedRecipe>=0&&selectedRecipe<recipes.size()?recipes.get(selectedRecipe):null;
         label(commands,"#RecipeName",recipe==null?(salvager?"Select an item to salvage":"Select a recipe")
             :(salvager?"Salvage ":"")+CatalogView.name(NetworkBenches.recipeIcon(recipe,salvager)));
-        String ingredients = recipe == null || recipe.getInput() == null ? "" : Arrays.stream(recipe.getInput())
-            .map(material -> material.getQuantity() + " x " + CatalogView.materialName(material))
-            .collect(java.util.stream.Collectors.joining("\n"));
+        var ingredients=new StringJoiner("\n");
+        if(recipe!=null) {
+            var inputs=CraftingManager.getInputMaterials(recipe);
+            var available=catalog.network.ingredientAvailability(inputs);
+            for(int i=0;i<inputs.size();i++) {
+                var material=inputs.get(i);
+                int required=material.getQuantity();
+                ingredients.add(String.format(Locale.US,"%,d/%,d | %s",Math.min(available[i],required),required,CatalogView.materialName(material)));
+            }
+        }
         if(salvager && recipe!=null) {
-            var outputs=com.hypixel.hytale.builtin.crafting.component.CraftingManager.getOutputItemStacks(recipe);
-            ingredients+="\nTo network: "+outputs.stream().map(item->item.getQuantity()+" x "+CatalogView.name(item))
-                .collect(java.util.stream.Collectors.joining(", "));
+            var outputs=CraftingManager.getOutputItemStacks(recipe);
+            ingredients.add("To network: "+outputs.stream().map(item->item.getQuantity()+" x "+CatalogView.name(item))
+                .collect(java.util.stream.Collectors.joining(", ")));
         }
         // Leave space for the scrollbar and allow for the larger recipe font.
-        var ingredientLines=StorageTooltip.wrapBody(ingredients,432);
+        var ingredientLines=StorageTooltip.wrapBody(ingredients.toString(),432);
         String ingredientText=String.join("\n",ingredientLines);
         if(!Objects.equals(labels.get("#Ingredients"),ingredientText)) {
             setAnchor(commands,"#Ingredients",null,Math.max(26,ingredientLines.size()*24+4));
@@ -571,7 +583,8 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
             AdvancedStoragePlugin.catalogPreferences.remember(playerRef.getUuid(), view);
             catalog.setView(view);
         } else {
-            var result=gestures.handle(data);
+            var result=mouseControls!=null && mouseControls.handledShiftClick(data)
+                ? CatalogGestures.Result.IGNORED : gestures.handle(data);
             if(!data.action.equals("enter") && !data.action.equals("exit") || result==CatalogGestures.Result.MOVED)
                 trace("result="+result+" action="+data.action+" holding="+gestures.holding()+" role="+role);
             // Most hover/press events carry no inventory change. Do not scan the network or send a UI patch.
@@ -588,6 +601,19 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
         var reset=gestures.takeResetGrid();
         if(reset!=null) resetGrid(commands,events,reset);
         render(commands);flush(commands,events);
+    }
+    boolean beginLocalQuickSweep(int grid,int slot) {
+        var ref=playerRef.getReference();
+        if(!active || !canAccess(ref)) return false;
+        if(gestures.beginQuickSweep(grid,slot)==CatalogGestures.Result.MOVED) {
+            tooltip.clear();
+            var commands=new UICommandBuilder();render(commands);flush(commands,null);
+        }
+        return gestures.sweeping();
+    }
+    void endLocalQuickSweep() {
+        if(!gestures.endQuickSweep()) return;
+        var commands=new UICommandBuilder();render(commands);flush(commands,null);
     }
     void trace(String text) {
         if(traceRemaining-->0) LOGGER.atInfo().log("[AdvancedStorage/Catalog] %s",text);

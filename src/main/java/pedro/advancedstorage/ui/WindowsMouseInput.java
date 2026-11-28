@@ -18,12 +18,12 @@ import java.util.function.Consumer;
  */
 public final class WindowsMouseInput implements AutoCloseable {
     public record Sample(int wheelDelta, boolean leftDown, boolean leftUp, boolean motion,
-                         int cursorX, int cursorY, boolean focusLost) {}
+                         int cursorX, int cursorY, boolean focusLost, boolean shiftHeld) {}
 
     private static final System.Logger LOG = System.getLogger(WindowsMouseInput.class.getName());
     // Raw Input registrations are per process. Serialize teardown and rapid reopening.
     private static final ReentrantLock MOUSE_REGISTRATION = new ReentrantLock();
-    private static final Sample FOCUS_LOST = new Sample(0, false, false, false, 0, 0, true);
+    private static final Sample FOCUS_LOST = new Sample(0, false, false, false, 0, 0, true, false);
     private static final ValueLayout.OfShort SHORT = ValueLayout.JAVA_SHORT;
     private static final ValueLayout.OfInt INT = ValueLayout.JAVA_INT;
     private static final ValueLayout.OfLong LONG = ValueLayout.JAVA_LONG;
@@ -36,6 +36,7 @@ public final class WindowsMouseInput implements AutoCloseable {
     private static final int RI_MOUSE_LEFT_BUTTON_DOWN = 0x0001;
     private static final int RI_MOUSE_LEFT_BUTTON_UP = 0x0002;
     private static final int RI_MOUSE_WHEEL = 0x0400;
+    private static final int VK_SHIFT = 0x10;
     private static final int RAWINPUTDEVICE_SIZE = 16;
     private static final int RAWINPUTHEADER_SIZE = 24;
     private static final int RAWINPUT_MOUSE_SIZE = 48;
@@ -207,7 +208,8 @@ public final class WindowsMouseInput implements AutoCloseable {
         boolean motion = raw.get(INT, MOUSE_LAST_X) != 0 || raw.get(INT, MOUSE_LAST_Y) != 0;
         if ((wheel != 0 || down || up || motion) && !closed
                 && (int) win.getPhysicalCursorPos.invokeExact(cursor) != 0) {
-            listener.accept(new Sample(wheel, down, up, motion, cursor.get(INT, 0), cursor.get(INT, 4), false));
+            boolean shiftHeld = down && (short) win.getAsyncKeyState.invokeExact(VK_SHIFT) < 0;
+            listener.accept(new Sample(wheel, down, up, motion, cursor.get(INT, 0), cursor.get(INT, 4), false, shiftHeld));
         }
     }
 
@@ -215,6 +217,7 @@ public final class WindowsMouseInput implements AutoCloseable {
         private static final java.lang.foreign.AddressLayout PTR = ValueLayout.ADDRESS;
         private final MethodHandle createWindow, destroyWindow, peekMessage, dispatchMessage, defWindowProc;
         private final MethodHandle getForegroundWindow, getWindowThreadProcessId, getPhysicalCursorPos;
+        private final MethodHandle getAsyncKeyState;
         private final MethodHandle registerDevices, getRegisteredDevices, getRawInputData;
 
         User32(Arena arena) {
@@ -229,6 +232,7 @@ public final class WindowsMouseInput implements AutoCloseable {
             getForegroundWindow = bind(linker, library, "GetForegroundWindow", FunctionDescriptor.of(PTR));
             getWindowThreadProcessId = bind(linker, library, "GetWindowThreadProcessId", FunctionDescriptor.of(INT, PTR, PTR));
             getPhysicalCursorPos = bind(linker, library, "GetPhysicalCursorPos", FunctionDescriptor.of(INT, PTR));
+            getAsyncKeyState = bind(linker, library, "GetAsyncKeyState", FunctionDescriptor.of(SHORT, INT));
             registerDevices = bind(linker, library, "RegisterRawInputDevices", FunctionDescriptor.of(INT, PTR, INT, INT));
             getRegisteredDevices = bind(linker, library, "GetRegisteredRawInputDevices", FunctionDescriptor.of(INT, PTR, PTR, INT));
             getRawInputData = bind(linker, library, "GetRawInputData", FunctionDescriptor.of(INT, PTR, INT, PTR, PTR, INT));

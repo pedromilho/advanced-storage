@@ -20,6 +20,10 @@ final class CatalogMouseControls implements AutoCloseable {
     private boolean scheduled;
     private boolean closed;
     private boolean pointerButtonHeld;
+    private boolean shiftButtonHeld;
+    private int shiftGrid=-1;
+    private int shiftSlot=-1;
+    private long shiftReleasedAt;
 
     private volatile WindowsMouseInput.Sample pointer;
     private volatile int trackSegment = -1;
@@ -65,12 +69,11 @@ final class CatalogMouseControls implements AutoCloseable {
         pointer=sample;
         synchronized(queue) {
             if(closed) return;
-            boolean release=(sample.leftUp() || sample.focusLost()) && pointerButtonHeld;
             if(sample.leftDown()) pointerButtonHeld=trackSegment>=0;
             if(sample.leftUp() || sample.focusLost()) pointerButtonHeld=false;
             boolean movement=sample.motion() && pointerButtonHeld && !sample.leftDown() && !sample.leftUp();
-            if(sample.wheelDelta()==0 && !sample.focusLost() && !release
-                && !(sample.leftDown() && pointerButtonHeld) && !movement) return;
+            if(sample.wheelDelta()==0 && !sample.focusLost()
+                && !sample.leftDown() && !sample.leftUp() && !movement) return;
             if(movement && motionOnly(queue.peekLast())) queue.removeLast();
             if(queue.size()==QUEUE_LIMIT) queue.removeFirst();
             queue.addLast(sample);
@@ -99,6 +102,9 @@ final class CatalogMouseControls implements AutoCloseable {
         int target=rail.firstRow();
         for(var sample:samples) {
             if(sample.focusLost()) {
+                shiftButtonHeld=false;
+                shiftGrid=-1;
+                page.endLocalQuickSweep();
                 dragGrid=-1;
                 trackSegment=-1;
                 grid=-1;
@@ -110,11 +116,21 @@ final class CatalogMouseControls implements AutoCloseable {
             if(dragGrid!=activeGrid) dragGrid=-1;
             if(sample.leftDown()) {
                 suppressClickUntil=0;
+                shiftGrid=-1;
+                shiftButtonHeld=sample.shiftHeld() && trackSegment<0;
+                if(grid!=-1) startShiftSweep(grid,slot);
                 if(rail.segmentTouchesThumb(trackSegment,CatalogSettingsPage.SCROLL_SEGMENTS)) {
                     dragGrid=activeGrid;
                     dragStartRow=target;
                     dragStartY=sample.cursorY();
                     dragScale=pixelsPerUiUnit;
+                }
+            }
+            if(sample.leftUp()) {
+                shiftButtonHeld=false;
+                if(shiftGrid!=-1) {
+                    shiftReleasedAt=System.nanoTime();
+                    page.endLocalQuickSweep();
                 }
             }
             if(dragGrid==activeGrid && (sample.motion() || sample.leftUp())) {
@@ -135,11 +151,33 @@ final class CatalogMouseControls implements AutoCloseable {
         if(target!=rail.firstRow()) page.scrollToRow(target);
     }
 
+    private void startShiftSweep(int grid,int slot) {
+        if(shiftButtonHeld && shiftGrid==-1 && page.beginLocalQuickSweep(grid,slot)) {
+            shiftGrid=grid;
+            shiftSlot=slot;
+            shiftReleasedAt=0;
+        }
+    }
+
+    boolean handledShiftClick(CatalogInput event) {
+        if(shiftGrid==-1 || event.right || event.dragRight || event.section==null) return false;
+        if(!event.action.equals("pick") && !event.action.equals("double") && !event.action.equals("release")
+            && !event.action.equals("press") && !event.action.equals("drop")) return false;
+        if(shiftReleasedAt!=0 && System.nanoTime()-shiftReleasedAt>250_000_000L) return false;
+        if(event.sourceSection!=null && event.sourceSlot!=null) {
+            var source=page.gestures.sections.get(shiftGrid);
+            if(source!=null && source.nativeId()==event.sourceSection && event.sourceSlot==shiftSlot) return true;
+        }
+        return event.section==shiftGrid && event.slot!=null && event.slot==shiftSlot
+            && (event.action.equals("pick") || event.action.equals("double") || event.action.equals("release"));
+    }
+
     void gridHover(int grid,int slot,boolean entered) {
         if(entered) {
             this.grid=grid;
             this.slot=slot;
             trackSegment=-1;
+            startShiftSweep(grid,slot);
         } else if(this.grid==grid && this.slot==slot) {
             this.grid=-1;
         }
