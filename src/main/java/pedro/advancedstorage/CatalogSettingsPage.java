@@ -424,7 +424,15 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
                 bind(events,CustomUIEventBindingType.SlotMouseEntered,"#Recipes","enter",CatalogGestures.RECIPES);
                 bind(events,CustomUIEventBindingType.SlotMouseExited,"#Recipes","exit",CatalogGestures.RECIPES);
             });
-            var slots=new ItemGridSlot[recipeViewport.visibleCount()];for(int i=0;i<slots.length;i++){slots[i]=new ItemGridSlot(recipeItem(i));slots[i].setActivatable(true);}
+            var slots=new ItemGridSlot[recipeViewport.visibleCount()];
+            for(int i=0;i<slots.length;i++) {
+                var stack=recipeItem(i);
+                var slot=new ItemGridSlot();
+                // CustomUI previews cannot decode server-side recipe metadata such as BlockState.
+                if(!ItemStack.isEmpty(stack)) slot.setItemStack(stack.withMetadata((org.bson.BsonDocument)null));
+                slot.setActivatable(true);
+                slots[i]=slot;
+            }
             commands.set("#Recipes.Slots",slots);
         }
         var recipe=selectedRecipe>=0&&selectedRecipe<recipes.size()?recipes.get(selectedRecipe):null;

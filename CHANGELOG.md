@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4
+
+- Fixed a Runic Catalog crash when displaying recipes from Ore Crusher and other mods that add item metadata.
+
 ## 1.0.3
 
 - Added Shift-drag to deposit or withdraw multiple stacks in the Catalog. A deposit can span the inventory and hotbar, and Windows single-player supports starting between slots.
