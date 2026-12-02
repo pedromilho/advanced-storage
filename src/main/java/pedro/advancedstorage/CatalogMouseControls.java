@@ -118,7 +118,8 @@ final class CatalogMouseControls implements AutoCloseable {
                 suppressClickUntil=0;
                 shiftGrid=-1;
                 shiftButtonHeld=sample.shiftHeld() && trackSegment<0;
-                if(grid!=-1) startShiftSweep(grid,slot);
+                // The native Shift-click packet handles the slot under the pointer on press.
+                if(grid!=-1) startShiftSweep(grid,slot,false);
                 if(rail.segmentTouchesThumb(trackSegment,CatalogSettingsPage.SCROLL_SEGMENTS)) {
                     dragGrid=activeGrid;
                     dragStartRow=target;
@@ -151,8 +152,8 @@ final class CatalogMouseControls implements AutoCloseable {
         if(target!=rail.firstRow()) page.scrollToRow(target);
     }
 
-    private void startShiftSweep(int grid,int slot) {
-        if(shiftButtonHeld && shiftGrid==-1 && page.beginLocalQuickSweep(grid,slot)) {
+    private void startShiftSweep(int grid,int slot,boolean moveOrigin) {
+        if(shiftButtonHeld && shiftGrid==-1 && page.beginLocalQuickSweep(grid,slot,moveOrigin)) {
             shiftGrid=grid;
             shiftSlot=slot;
             shiftReleasedAt=0;
@@ -177,7 +178,7 @@ final class CatalogMouseControls implements AutoCloseable {
             this.grid=grid;
             this.slot=slot;
             trackSegment=-1;
-            startShiftSweep(grid,slot);
+            startShiftSweep(grid,slot,true);
         } else if(this.grid==grid && this.slot==slot) {
             this.grid=-1;
         }

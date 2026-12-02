@@ -16,6 +16,8 @@ public final class StorageTooltip {
     private String geometry="";
     private static final String HOST="#PageTooltipHost ";
     private static final int BODY_LINE_HEIGHT=22;
+    private static final int DESCRIPTION_PADDING=12;
+    private static final int MAX_DESCRIPTION_LINES=3;
     private static final Pattern FORMATTING_TAG=Pattern.compile("</?(?:i|b|u|color)(?:\\s+[^<>]*)?>",Pattern.CASE_INSENSITIVE);
     private boolean visible;
     public void hover(int grid,int slot) {this.grid=grid;this.slot=slot;}
@@ -88,6 +90,23 @@ public final class StorageTooltip {
         }
         return lines;
     }
+    static List<String> descriptionPreview(String text,int width,int maxLines) {
+        var lines=wrapBody(text,width);
+        if(lines.size()<=maxLines) return lines;
+
+        var preview=new ArrayList<>(lines.subList(0,maxLines));
+        while(preview.size()>1 && preview.getLast().isEmpty()) preview.removeLast();
+        String last=preview.removeLast();
+        int used=last.codePoints().map(StorageTooltip::bodyGlyphWidth).sum()+bodyGlyphWidth('…');
+        int end=last.length();
+        while(used>width && end>0) {
+            int glyph=last.codePointBefore(end);
+            used-=bodyGlyphWidth(glyph);
+            end-=Character.charCount(glyph);
+        }
+        preview.add(last.substring(0,end).stripTrailing()+"…");
+        return preview;
+    }
     private static int bodyGlyphWidth(int glyph) {
         // Budget generously for the client's proportional 14 px font.
         if(Character.isWhitespace(glyph) || "ilI.,:;!'|`".indexOf(glyph)>=0) return 6;
@@ -112,13 +131,11 @@ public final class StorageTooltip {
         }
         var current=content(stack,page.tooltipLanguage(),stored);
         int width=Math.min(480,Math.max(320,Math.max(current.name.length()*10+48,current.id.length()*7+48)));
-        var descriptionLines=wrapBody(current.description,width-52);
         var statLines=wrapBody(current.stats,width-52);
-        int descriptionHeight=descriptionLines.isEmpty()?0:12+descriptionLines.size()*BODY_LINE_HEIGHT;
         int statsHeight=statLines.isEmpty()?0:17+statLines.size()*BODY_LINE_HEIGHT;
         int idHeight=18*Math.max(1,(int)Math.ceil(current.id.length()/((width-48)/7.0)));
         int headerHeight=Math.max(24,20*(int)Math.ceil(current.name.length()*9.0/Math.max(100,width-48-(current.showQuality?current.quality.length()*7+5:0))));
-        int height=headerHeight+idHeight+45+descriptionHeight+statsHeight;
+        int baseHeight=headerHeight+idHeight+45+statsHeight;
         int panelWidth=page.archive?630:1120;
         int rows=(page.inventory.getCapacity()+8)/9;
         int panelHeight=page.archive?246+rows*60+(page.backpack==null || page.backpack.getCapacity()==0?0:26+Math.min(180,((page.backpack.getCapacity()+8)/9)*60))+(page.notice.isEmpty()?0:26):page.catalogHeight();
@@ -135,6 +152,11 @@ public final class StorageTooltip {
         if(grid==CatalogGestures.BACKPACK) y=page.archive?147+rows*60+26+56+26:487+(page.benchWindow==null?0:186);
         int cellSize=page.archive?56:step;
         var cell=new pedro.advancedstorage.ui.GridViewport.Cell(x+(slot%columns)*step,y+(slot/columns)*step,cellSize,cellSize);
+        int descriptionLimit=page.archive?MAX_DESCRIPTION_LINES
+            :Math.clamp((cell.y()-8-baseHeight-DESCRIPTION_PADDING)/BODY_LINE_HEIGHT,1,MAX_DESCRIPTION_LINES);
+        var descriptionLines=descriptionPreview(current.description,width-52,descriptionLimit);
+        int descriptionHeight=descriptionLines.isEmpty()?0:DESCRIPTION_PADDING+descriptionLines.size()*BODY_LINE_HEIGHT;
+        int height=baseHeight+descriptionHeight;
         var box=page.archive?pedro.advancedstorage.ui.TooltipPlacement.place(cell,width,height,panelWidth,panelHeight,true)
             :pedro.advancedstorage.ui.TooltipPlacement.above(cell,width,height,panelWidth,panelHeight);
         int left=box.left(),tooltipTop=box.top();
@@ -161,11 +183,11 @@ public final class StorageTooltip {
         boolean contentChanged=!current.equals(mounted);
         if(moved || contentChanged) {
             commands.set(HOST+"#StorageTooltipArrow.Background",Value.ref("AdvancedStorage/StorageTooltip.ui",(box.below()?"ArrowUp":"Arrow")+current.skin));
+            commands.set(HOST+"#StorageTooltipDescription.Text",String.join("\n",descriptionLines));commands.set(HOST+"#StorageTooltipDescriptionGroup.Visible",!descriptionLines.isEmpty());
         }
         if(contentChanged) {
             commands.set(HOST+"#StorageTooltipName.Text",current.name);commands.set(HOST+"#StorageTooltipId.Text",current.id);
             commands.set(HOST+"#StorageTooltipQuality.Text",current.quality);commands.set(HOST+"#StorageTooltipQuality.Visible",current.showQuality);
-            commands.set(HOST+"#StorageTooltipDescription.Text",String.join("\n",descriptionLines));commands.set(HOST+"#StorageTooltipDescriptionGroup.Visible",!descriptionLines.isEmpty());
             commands.set(HOST+"#StorageTooltipStats.Text",String.join("\n",statLines));commands.set(HOST+"#StorageTooltipStatsGroup.Visible",!statLines.isEmpty());
             commands.set(HOST+"#StorageTooltip.Background",Value.ref("AdvancedStorage/StorageTooltip.ui","Body"+current.skin));
             commands.set(HOST+"#StorageTooltipName.Style",Value.ref("AdvancedStorage/StorageTooltip.ui","Name"+current.skin));

@@ -2,11 +2,14 @@ package pedro.advancedstorage;
 
 import com.hypixel.hytale.server.core.io.handlers.*;
 import com.hypixel.hytale.server.core.io.handlers.game.GamePacketHandler;
+import com.hypixel.hytale.server.core.io.handlers.game.InventoryPacketHandler;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.entities.player.windows.Window;
 import com.hypixel.hytale.protocol.packets.window.ClientOpenWindow;
 import com.hypixel.hytale.protocol.packets.window.WindowType;
 import com.hypixel.hytale.protocol.packets.interface_.CustomPageEvent;
+import com.hypixel.hytale.protocol.packets.inventory.SmartMoveItemStack;
+import com.hypixel.hytale.server.core.modules.entity.component.PreventInventoryAccess;
 
 /** Uses the game connection directly, including single-player Quiche connections. */
 final class StorageInputHooks implements SubPacketHandler {
@@ -14,6 +17,14 @@ final class StorageInputHooks implements SubPacketHandler {
     StorageInputHooks(IPacketHandler handler) {this.handler=handler;}
     public void registerHandlers() {
         if(!(handler instanceof GamePacketHandler game)) return;
+        var inventory=game.getSubPacketHandler(InventoryPacketHandler.class);
+        IWorldPacketHandler.<SmartMoveItemStack>registerHandler(game,SmartMoveItemStack.PACKET_ID,(packet,playerRef,ref,world,store)->{
+            if(store.getArchetype(ref).contains(PreventInventoryAccess.getComponentType())) return;
+            var player=store.getComponent(ref,Player.getComponentType());
+            if(player!=null && player.getPageManager().getCustomPage() instanceof CatalogSettingsPage page
+                && page.handleQuickMove(ref,packet)) return;
+            inventory.handle(packet);
+        });
         IWorldPacketHandler.<com.hypixel.hytale.protocol.packets.window.CloseWindow>registerHandler(game,
             com.hypixel.hytale.protocol.packets.window.CloseWindow.PACKET_ID,(packet,playerRef,ref,world,store)->{
                 var player=store.getComponent(ref,Player.getComponentType());

@@ -5,6 +5,7 @@ import com.hypixel.hytale.codec.builder.BuilderCodec;
 import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.protocol.SmartMoveType;
 import com.hypixel.hytale.protocol.packets.interface_.*;
+import com.hypixel.hytale.protocol.packets.inventory.SmartMoveItemStack;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.entities.player.pages.InteractiveCustomUIPage;
 import com.hypixel.hytale.server.core.entity.entities.player.windows.*;
@@ -591,7 +592,10 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
             AdvancedStoragePlugin.catalogPreferences.remember(playerRef.getUuid(), view);
             catalog.setView(view);
         } else {
-            var result=mouseControls!=null && mouseControls.handledShiftClick(data)
+            boolean nativeShiftClick=!archive && data.section!=null && gestures.sections.containsKey(data.section)
+                && data.shift && !data.right && !data.dragRight
+                && (data.action.equals("pick") || data.action.equals("release"));
+            var result=nativeShiftClick || mouseControls!=null && mouseControls.handledShiftClick(data)
                 ? CatalogGestures.Result.IGNORED : gestures.handle(data);
             if(!data.action.equals("enter") && !data.action.equals("exit") || result==CatalogGestures.Result.MOVED)
                 trace("result="+result+" action="+data.action+" holding="+gestures.holding()+" role="+role);
@@ -610,10 +614,24 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
         if(reset!=null) resetGrid(commands,events,reset);
         render(commands);flush(commands,events);
     }
-    boolean beginLocalQuickSweep(int grid,int slot) {
+    boolean handleQuickMove(Ref<EntityStore> ref,SmartMoveItemStack packet) {
+        if(archive || !active || packet.moveType!=SmartMoveType.PutInHotbarOrWindow) return false;
+        var grid=gestures.sourceGrid(packet.fromSectionId);
+        if(grid==null || gestures.sections.get(grid).nativeId()!=packet.fromSectionId) return false;
+        if(!canAccess(ref)) {close();return true;}
+        if(!gestures.reserveQuickSweepSlot(grid,packet.fromSlotId)) return true;
+        var result=gestures.quickMove(grid,packet.fromSlotId,packet.quantity);
+        if(result==CatalogGestures.Result.MOVED) {
+            notice="";
+            tooltip.clear();
+            var commands=new UICommandBuilder();render(commands);flush(commands,null);
+        }
+        return true;
+    }
+    boolean beginLocalQuickSweep(int grid,int slot,boolean moveOrigin) {
         var ref=playerRef.getReference();
         if(!active || !canAccess(ref)) return false;
-        if(gestures.beginQuickSweep(grid,slot)==CatalogGestures.Result.MOVED) {
+        if(gestures.beginQuickSweep(grid,slot,moveOrigin)==CatalogGestures.Result.MOVED) {
             tooltip.clear();
             var commands=new UICommandBuilder();render(commands);flush(commands,null);
         }

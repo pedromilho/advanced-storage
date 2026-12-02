@@ -4,7 +4,7 @@ Create magical storage networks, access your items from a single interface, and 
 
 ## Installation
 
-Use Advanced Storage **1.0.4** with Hytale **0.7.7**. Place `advanced-storage-1.0.4.jar` in `UserData/Mods` and enable **AdvancedStorage** in your world. Replace the previous JAR when upgrading. Published builds are listed on the [releases page](https://github.com/pedromilho/advanced-storage/releases).
+Use Advanced Storage **1.0.5** with Hytale **0.7.7**. Place `advanced-storage-1.0.5.jar` in `UserData/Mods` and enable **AdvancedStorage** in your world. Replace the previous JAR when upgrading. Published builds are listed on the [releases page](https://github.com/pedromilho/advanced-storage/releases).
 
 ## Setting up the network
 

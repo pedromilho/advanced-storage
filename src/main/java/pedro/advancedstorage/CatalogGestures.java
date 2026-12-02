@@ -15,6 +15,7 @@ public final class CatalogGestures {
     public enum Result { PICKED, MOVED, CANCELLED, IGNORED, STALE, REJECTED }
     private record Selection(int grid,int slot,ItemStack expected,int quantity,boolean shift,boolean unitPickup) {}
     private enum QuickSweep { WITHDRAW, DEPOSIT }
+    private enum SweepVisit { NATIVE_CLICK, LOCAL_SWEEP }
     private record SweepSlot(int grid,int slot) {}
     final Map<Integer,Section> sections;
     final Commands commands;
@@ -33,7 +34,7 @@ public final class CatalogGestures {
     long completedAt;
     boolean rightSweep;
     private QuickSweep quickSweep;
-    private final Set<SweepSlot> quickSlots=new HashSet<>();
+    private final Map<SweepSlot,SweepVisit> quickSlots=new HashMap<>();
     final Set<String> visited=new HashSet<>();
     final Set<String> placedOnPress=new HashSet<>();
     public CatalogGestures(Map<Integer,Section> sections,Commands commands,boolean quickSweepEnabled) {
@@ -49,7 +50,7 @@ public final class CatalogGestures {
         if(active && sections.get(NETWORK).container instanceof CatalogContainer catalog) catalog.retainingSlots=false;
         return active;
     }
-    Result beginQuickSweep(int grid,int slot) {
+    Result beginQuickSweep(int grid,int slot,boolean moveOrigin) {
         var direction=quickSweepFor(grid);
         if(!quickSweepEnabled || selection!=null || direction==null || !valid(grid,slot)) return Result.IGNORED;
         if(!sweeping()) {
@@ -57,7 +58,13 @@ public final class CatalogGestures {
             quickSweep=direction;
             if(sections.get(NETWORK).container instanceof CatalogContainer catalog) catalog.retainingSlots=true;
         }
-        return sweepSlot(grid,slot);
+        if(moveOrigin) return sweepSlot(grid,slot);
+        reserveQuickSweepSlot(grid,slot);
+        return Result.IGNORED;
+    }
+    boolean reserveQuickSweepSlot(int grid,int slot) {
+        if(!sweeping() || quickSweep!=quickSweepFor(grid) || !valid(grid,slot)) return true;
+        return quickSlots.putIfAbsent(new SweepSlot(grid,slot),SweepVisit.NATIVE_CLICK)!=SweepVisit.LOCAL_SWEEP;
     }
     private static QuickSweep quickSweepFor(int grid) {
         return switch(grid) {
@@ -68,16 +75,17 @@ public final class CatalogGestures {
     }
     private Result sweepSlot(int grid,int slot) {
         if(!sweeping() || quickSweep!=quickSweepFor(grid) || !valid(grid,slot)
-            || !quickSlots.add(new SweepSlot(grid,slot))) return Result.IGNORED;
-        return quickMove(grid,slot);
+            || quickSlots.putIfAbsent(new SweepSlot(grid,slot),SweepVisit.LOCAL_SWEEP)!=null) return Result.IGNORED;
+        return quickMove(grid,slot,Integer.MAX_VALUE);
     }
-    private Result quickMove(int grid,int slot) {
+    Result quickMove(int grid,int slot,int requested) {
+        if(requested<=0 || !valid(grid,slot)) return Result.IGNORED;
         var section=sections.get(grid);
         var expected=shown(grid,slot);
         if(ItemStack.isEmpty(expected)) return Result.IGNORED;
         var current=section.container.getItemStack((short)slot);
         if(ItemStack.isEmpty(current) || !current.isStackableWith(expected)) return Result.STALE;
-        int quantity=Math.min(current.getQuantity(),expected.getQuantity());
+        int quantity=Math.min(requested,Math.min(current.getQuantity(),expected.getQuantity()));
         long count=grid==NETWORK?playerCount(expected):0;
         commands.quickMove(section.nativeId,slot,quantity);
         var after=section.container.getItemStack((short)slot);
@@ -130,7 +138,7 @@ public final class CatalogGestures {
         }
         return total;
     }
-    private Integer sourceGrid(Integer id) {
+    Integer sourceGrid(Integer id) {
         if(id==null) return null;
         for(var entry:sections.entrySet()) if(entry.getKey().equals(id) || entry.getValue().nativeId==id) return entry.getKey();
         return null;
@@ -192,7 +200,7 @@ public final class CatalogGestures {
             }
         }
         if(quickSweepEnabled && event.action.equals("pick") && event.shift && !event.right && grid!=BENCHES) {
-            return beginQuickSweep(grid,slot);
+            return beginQuickSweep(grid,slot,true);
         }
         // The native drag controller reports the second click through the press envelope.
         // Consume it before single-click cancellation disposes the source grid.

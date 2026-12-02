@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5
+
+- Fixed duplicate Shift-click withdrawals in single-player.
+- Shift-click now installs compatible workbenches in free Catalog slots in single-player and on dedicated servers.
+- Limited tooltip descriptions to three lines.
+
 ## 1.0.4
 
 - Fixed a Runic Catalog crash when displaying recipes from Ore Crusher and other mods that add item metadata.
