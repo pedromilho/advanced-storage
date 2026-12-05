@@ -1,0 +1,57 @@
+$C = "../../Common.ui";
+
+@RecipeButtonStyle = ButtonStyle(
+  Default: (Background: "EmptyRecipeSlot.png"),
+  Hovered: (Background: "EmptyRecipeSlot.png"),
+  Pressed: (Background: "EmptyRecipeSlot.png")
+);
+
+Group {
+  Anchor: (Full: 0);
+  LayoutMode: TopScrolling;
+  ScrollbarStyle: ( ...$C.@DefaultScrollbarStyle, Size: 10, Spacing: 8 );
+  MouseWheelScrollBehaviour: VerticalOnly;
+  KeepScrollPosition: false;
+  Group {
+    Anchor: (Width: 536, Height: 24);
+    HitTestVisible: false;
+    Label #RecipeReadyLabel {
+      Text: "Ready to craft";
+      Anchor: (Left: 0, Top: 0, Width: 236, Height: 24);
+      Style: ( ...$C.@DefaultLabelStyle, FontSize: 14, TextColor: #b0cfbf, HorizontalAlignment: Center );
+    }
+    Label #RecipeUnavailableLabel {
+      Text: "Unavailable";
+      Anchor: (Left: 300, Top: 0, Width: 236, Height: 24);
+      Style: ( ...$C.@DefaultLabelStyle, FontSize: 14, TextColor: #e2ad84, HorizontalAlignment: Center );
+    }
+    Label #RecipeTierLabel {
+      Text: "Higher tier required";
+      Visible: false;
+      Anchor: (Left: 0, Top: 0, Width: 536, Height: 24);
+      Style: ( ...$C.@DefaultLabelStyle, FontSize: 14, TextColor: #d6bd8a );
+    }
+  }
+  Group #RecipeContent {
+    Anchor: (Width: 536, Height: 236);
+    Group #RecipeCanvas { Anchor: (Full: 0); }
+    Group #RecipeDivider {
+      Visible: false;
+      HitTestVisible: false;
+      Anchor: (Left: 268, Top: 0, Width: 1, Height: 236);
+      Background: #4a5d70;
+    }
+    Group #RecipeTierGuide {
+      Visible: false;
+      HitTestVisible: false;
+      Anchor: (Left: 0, Top: 0, Width: 536, Height: 56);
+      Group { Anchor: (Left: 0, Top: 27, Width: 161, Height: 1); Background: #4a5d70; }
+      Label {
+        Text: "Higher tier required";
+        Anchor: (Left: 164, Top: 0, Width: 208, Height: 56);
+        Style: ( ...$C.@DefaultLabelStyle, FontSize: 14, TextColor: #d6bd8a, HorizontalAlignment: Center, VerticalAlignment: Center );
+      }
+      Group { Anchor: (Right: 0, Top: 27, Width: 161, Height: 1); Background: #4a5d70; }
+    }
+  }
+}

@@ -1,4 +1,5 @@
 $C = "../Common.ui";
+$Tabs = "RecipeCategoryTab.ui";
 @StorageSlots = ItemGridStyle(SlotSize: 56, SlotIconSize: 48, SlotSpacing: 4, SlotBackground: "../Common/BlockSelectorSlotBackground.png");
 @PlayerSlots = ItemGridStyle(SlotSize: 48, SlotIconSize: 44, SlotSpacing: 4, SlotBackground: "../Common/BlockSelectorSlotBackground.png");
 
@@ -36,50 +37,106 @@ $C.@Container #CatalogPanel {
       $C.@SecondaryTextButton #Quantity { Text: "Quantity"; Anchor: (Width: 140); }
     }
     Label #Summary { Anchor: (Height: 26); Style: $C.@DefaultLabelStyle; }
-    Label #Order { Anchor: (Height: 26); Style: $C.@DefaultLabelStyle; }
     Group {
       FlexWeight: 1; LayoutMode: Left;
       Group {
         Anchor: (Width: 554); LayoutMode: Top;
         Label #StoredLabel { Text: "Network storage"; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
         Group #NetworkContent { FlexWeight: 1;
-        Group #RecipePanel { Visible: false; Anchor: (Top: 0, Left: 0, Width: 536, Bottom: 0); LayoutMode: Top;
-          Group #RecipesHost { Anchor: (Height: 236); LayoutMode: Top;
-            Group #RecipeCanvas { Anchor: (Width: 536, Height: 236);
-              ItemGrid #Recipes { Anchor: (Full: 0); SlotsPerRow: 9; AreItemsDraggable: false; InfoDisplay: None; ShowScrollbar: false; Style: @StorageSlots; }
+        Group #RecipePanel { Visible: false; Anchor: (Top: 0, Left: 0, Width: 554, Bottom: 0); LayoutMode: Top;
+          Group #RecipeCategoryTabs {
+            Visible: false;
+            Anchor: (Width: 536, Height: 62);
+            LayoutMode: Left;
+            $C.@SecondaryTextButton #RecipePrevTabPage { Visible: false; Anchor: (Width: 34); Text: "<"; Padding: 0; }
+            Group #RecipeTabStrip {
+              FlexWeight: 1;
+              LayoutMode: LeftScrolling;
+              HitTestVisible: true;
+              MouseWheelScrollBehaviour: HorizontalOnly;
+              ScrollbarStyle: ( ...$C.@DefaultScrollbarStyle, Spacing: 1, Size: 5 );
+              $Tabs.@Button #RecipeTab0 {}
+              $Tabs.@Button #RecipeTab1 {}
+              $Tabs.@Button #RecipeTab2 {}
+              $Tabs.@Button #RecipeTab3 {}
+              $Tabs.@Button #RecipeTab4 {}
+              $Tabs.@Button #RecipeTab5 {}
+              $Tabs.@Button #RecipeTab6 {}
+              $Tabs.@Button #RecipeTab7 {}
+              $Tabs.@Button #RecipeTab8 {}
+              $Tabs.@Button #RecipeTab9 {}
+            }
+            $C.@SecondaryTextButton #RecipeNextTabPage { Visible: false; Anchor: (Width: 34); Text: ">"; Padding: 0; }
+          }
+          Group #RecipesHost { Anchor: (Width: 554, Height: 260); }
+          Label #RecipeName { Anchor: (Width: 536, Height: 24); Style: $C.@DefaultLabelStyle; }
+          Group #RecipeDetails { Anchor: (Width: 536); FlexWeight: 1; LayoutMode: Left;
+            Group { FlexWeight: 1; LayoutMode: Top;
+              Label #CraftReadiness {
+                Visible: false;
+                Anchor: (Height: 21);
+                Style: ( ...$C.@DefaultLabelStyle, FontSize: 14, TextColor: #e2ad84 );
+              }
+              Group {
+                FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle;
+                Label #Ingredients {
+                  Style: ( ...$C.@DefaultLabelStyle, FontSize: 14, Wrap: true );
+                }
+              }
+            }
+            Group #UpgradeDetails { Visible: false; Anchor: (Width: 180); LayoutMode: Top;
+              Label #UpgradeTitle {
+                Anchor: (Height: 21);
+                Style: ( ...$C.@DefaultLabelStyle, FontSize: 14, TextColor: #d6bd8a );
+              }
+              Label #UpgradeReadiness {
+                Visible: false;
+                Anchor: (Height: 21);
+                Style: ( ...$C.@DefaultLabelStyle, FontSize: 14, TextColor: #e2ad84 );
+              }
+              Group {
+                FlexWeight: 1; LayoutMode: TopScrolling; ScrollbarStyle: $C.@DefaultScrollbarStyle;
+                Label #UpgradeIngredients {
+                  Style: ( ...$C.@DefaultLabelStyle, FontSize: 14, Wrap: true );
+                }
+              }
             }
           }
-          Label #RecipeName { Anchor: (Height: 26); Style: $C.@DefaultLabelStyle; }
-          Group {
-            Anchor: (Height: 128);
-            LayoutMode: TopScrolling;
-            ScrollbarStyle: $C.@DefaultScrollbarStyle;
-            Label #Ingredients {
-              Anchor: (Height: 26);
-              Style: ( ...$C.@DefaultLabelStyle, Wrap: true );
-            }
-          }
-          Group { Anchor: (Height: 44); LayoutMode: Left;
-            $C.@SecondaryTextButton #CraftOne { Text: "Craft"; Anchor: (Width: 125); }
+          Group { Anchor: (Width: 536, Height: 44); LayoutMode: Left;
+            $C.@SecondaryTextButton #CraftOne { Text: "Craft"; Anchor: (Width: 112); }
             Group { Anchor: (Width: 8); }
             $C.@SecondaryTextButton #CraftTen {
               Text: "Craft x10";
-              Anchor: (Width: 137);
+              Anchor: (Width: 121);
               Padding: (Horizontal: 8);
             }
             Group { Anchor: (Width: 8); }
-            $C.@SecondaryTextButton #StopCraft { Text: "Stop"; Anchor: (Width: 115); }
+            $C.@SecondaryTextButton #StopCraft { Text: "Stop"; Anchor: (Width: 99); }
             Group { Anchor: (Width: 8); }
-            $C.@SecondaryTextButton #UpgradeBench { Text: "Upgrade"; Anchor: (Width: 135); }
+            $C.@SecondaryTextButton #UpgradeBench { Text: "Upgrade"; Anchor: (Width: 180); }
           }
-          Label #BenchStatus { Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
-        }
-          Group #StoredHost { Anchor: (Top: 0, Left: 0, Width: 536, Height: 416); LayoutMode: Top;
-            Group #StoredCanvas { Anchor: (Width: 536, Height: 416);
-              ItemGrid #Stored { Anchor: (Full: 0); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; ShowScrollbar: false; Style: @StorageSlots; }
+          Group { Anchor: (Width: 536, Height: 26);
+            Label #BenchStatus { Anchor: (Left: 0, Right: 0, Top: 0, Height: 26); Style: $C.@DefaultLabelStyle; }
+            Group #UpgradeProgressRow { Visible: false; Anchor: (Right: 0, Top: 0, Width: 180, Height: 26);
+              ProgressBar #UpgradeProgress {
+                Anchor: (Left: 0, Top: 11, Width: 128, Height: 6);
+                Value: 0.0;
+                Background: "../Common/ProgressBar.png";
+                BarTexturePath: "../Common/ProgressBarFill.png";
+              }
+              Label #UpgradePercent {
+                Anchor: (Right: 0, Top: 0, Width: 48, Height: 26);
+                Style: ( ...$C.@DefaultLabelStyle, HorizontalAlignment: End, FontSize: 14 );
+              }
             }
           }
-          Group #RowControls { Anchor: (Left: 544, Top: 0, Width: 10, Height: 416); LayoutMode: Top; }
+        }
+          Group #StoredHost { Anchor: (Top: 0, Left: 0, Width: 554, Height: 416);
+            Group #StoredCanvas { Anchor: (Left: 0, Top: 0, Width: 536, Height: 416);
+              ItemGrid #Stored { Anchor: (Full: 0); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; ShowScrollbar: false; HitTestVisible: true; TextTooltipShowDelay: 0.15; Style: @StorageSlots; }
+            }
+          }
+          Group #RowControls { Visible: false; Anchor: (Left: 544, Top: 0, Width: 10, Height: 416); LayoutMode: Top; }
         }
       }
       Group { Anchor: (Width: 20); }

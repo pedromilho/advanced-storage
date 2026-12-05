@@ -4,7 +4,6 @@ package pedro.advancedstorage.ui;
 public record ScrollRail(int visibleRows, int maxFirstRow, int firstRow) {
     private static final int SLOT_SIZE = 56;
     private static final int SLOT_SPACING = 4;
-    private static final int ARROW_HEIGHT = 16;
     private static final int MIN_THUMB_HEIGHT = 16;
 
     public ScrollRail {
@@ -18,7 +17,7 @@ public record ScrollRail(int visibleRows, int maxFirstRow, int firstRow) {
     }
 
     public int trackHeight() {
-        return railHeight() - 2 * ARROW_HEIGHT;
+        return railHeight();
     }
 
     public int thumbHeight() {
@@ -38,9 +37,14 @@ public record ScrollRail(int visibleRows, int maxFirstRow, int firstRow) {
     }
 
     public int rowForSegment(int segment, int segmentCount) {
-        if (segmentCount <= 1) return firstRow;
-        int boundedSegment = Math.clamp(segment, 0, segmentCount - 1);
-        return (int) Math.round((double) boundedSegment * maxFirstRow / (segmentCount - 1));
+        if (maxFirstRow == 0 || segmentCount < 2 || segment < 0 || segment >= segmentCount) return firstRow;
+        double center = (segment + 0.5) * trackHeight() / segmentCount;
+        // Edge clicks can still advance when only part of a segment is outside the thumb.
+        if (segment == 0 || center < thumbTop()) return Math.max(0, firstRow - visibleRows);
+        if (segment == segmentCount - 1 || center >= thumbTop() + thumbHeight()) {
+            return Math.min(maxFirstRow, firstRow + visibleRows);
+        }
+        return firstRow;
     }
 
     public int rowForDrag(int originRow, int pixelDelta, double pixelsPerUiUnit) {

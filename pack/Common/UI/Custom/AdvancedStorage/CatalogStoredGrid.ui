@@ -5,4 +5,5 @@ $C = "../Common.ui";
 ItemGrid #Stored {
           Anchor: (Full: 0); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None;
           ShowScrollbar: false; ScrollbarStyle: $C.@DefaultScrollbarStyle; Style: @StorageSlots;
+          HitTestVisible: true; TextTooltipShowDelay: 0.15;
         }

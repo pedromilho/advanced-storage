@@ -1,0 +1,10 @@
+$C = "../../Common.ui";
+
+Group {
+  Anchor: (Full: 0);
+  LayoutMode: TopScrolling;
+  ScrollbarStyle: ( ...$C.@DefaultScrollbarStyle, Size: 10, Spacing: 8 );
+  MouseWheelScrollBehaviour: VerticalOnly;
+  KeepScrollPosition: false;
+  Group #StoredCanvas { Anchor: (Width: 536, Height: 416); }
+}

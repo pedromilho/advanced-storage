@@ -11,6 +11,10 @@ import java.util.function.*;
 
 /** Native chest slots backed by seals. Visible stacks refill from the network after transfers. */
 public final class CatalogContainer extends SafeItemContainer {
+    static final int COLUMNS=9;
+    static final int WINDOW_ROWS=7;
+    static final int SLOT_PITCH=60;
+    private static final int MAX_DISPLAY_SLOTS=(Short.MAX_VALUE-1)/COLUMNS*COLUMNS;
     final World world;
     final StorageNetwork.Pos origin;
     ItemStack[] identities;
@@ -27,8 +31,16 @@ public final class CatalogContainer extends SafeItemContainer {
     public pedro.advancedstorage.ui.GridViewport viewport;
     public void enableViewport(int rows){
         if(writing!=0)throw new IllegalStateException("Transfer in progress");
-        viewport=new pedro.advancedstorage.ui.GridViewport(9,rows);capacity=(short)(viewport.capacity()+1);
+        viewport=new pedro.advancedstorage.ui.GridViewport(COLUMNS,rows);capacity=(short)(viewport.capacity()+1);
         items=new ItemStack[capacity];identities=new ItemStack[capacity];refresh();
+    }
+    int depositSlot() {return capacity-1;}
+
+    int displaySlotCount(ItemStack[] snapshot) {
+        if(viewport!=null) return depositSlot();
+        int last=Math.max(0,snapshot.length-1);
+        while(last>0 && ItemStack.isEmpty(snapshot[last-1])) last--;
+        return Math.max(WINDOW_ROWS,Math.ceilDiv(last,COLUMNS))*COLUMNS;
     }
     public boolean scrollTo(int row){
         if(writing!=0)throw new IllegalStateException("Transfer in progress");
@@ -57,8 +69,8 @@ public final class CatalogContainer extends SafeItemContainer {
         this(world,origin,view,access,item->true);
     }
     public CatalogContainer(World world,StorageNetwork.Pos origin,CatalogView view,BooleanSupplier access,Predicate<ItemStack> depositAllowed) {
-        super((short)63);
-        this.world=world;this.origin=origin;this.view=view;this.access=access;this.depositAllowed=depositAllowed;identities=new ItemStack[63];refresh();
+        super((short)(WINDOW_ROWS*COLUMNS+1));
+        this.world=world;this.origin=origin;this.view=view;this.access=access;this.depositAllowed=depositAllowed;identities=new ItemStack[capacity];refresh();
     }
     public boolean refresh() {
         if(world==null || writing>0 || refreshing || projectionReads>0) return false;
@@ -73,30 +85,45 @@ public final class CatalogContainer extends SafeItemContainer {
                 viewport.setItemCount(entries.size());int start=Math.min(entries.size(),viewport.start());
                 entries=new ArrayList<>(entries.subList(start,Math.min(entries.size(),start+viewport.capacity())));
             }
-            int needed=viewport==null?Math.min(32760,Math.max(63,((entries.size()+17)/9)*9)):viewport.capacity()+1;
+            int needed=viewport==null
+                ?Math.max(WINDOW_ROWS,Math.ceilDiv(Math.min(entries.size(),MAX_DISPLAY_SLOTS),COLUMNS))*COLUMNS+1
+                :viewport.capacity()+1;
             if(needed>capacity) {
                 capacity=(short)needed;items=Arrays.copyOf(items,needed);identities=Arrays.copyOf(identities,needed);
             }
-            // Keep the last viewport slot free for deposits, even if the item is already visible.
-            int visibleSlots=viewport==null?capacity:viewport.capacity();
+            // Keep one slot outside the displayed rows for deposits onto any item or empty cell.
+            int visibleSlots=depositSlot();
             var remaining=new long[entries.size()];
-            for(int i=0;i<entries.size();i++) remaining[i]=entries.get(i).count;
+            var represented=new boolean[entries.size()];
+            var indicesByItem=new HashMap<String,List<Integer>>();
+            for(int i=0;i<entries.size();i++) {
+                var entry=entries.get(i);
+                remaining[i]=entry.count;
+                indicesByItem.computeIfAbsent(entry.template.getItemId(),ignored->new ArrayList<>()).add(i);
+            }
             Arrays.fill(items,null);
             // Keep existing slot identities stable while other players use the same network.
-            for(int slot=0;slot<visibleSlots;slot++) if(identities[slot]!=null) {
-                for(int i=0;i<entries.size();i++) if(remaining[i]>0 && entries.get(i).template.isStackableWith(identities[slot])) {
-                    int quantity=(int)Math.min(remaining[i],Math.max(1,identities[slot].getItem().getMaxStack()));
-                    items[slot]=identities[slot].withQuantity(quantity);remaining[i]-=quantity;break;
-                }
-            }
-            for(int i=0;!retainingSlots && i<entries.size();i++) {
-                var entry=entries.get(i);
-                if(remaining[i]==0 || Arrays.stream(items).anyMatch(s->!ItemStack.isEmpty(s) && s.isStackableWith(entry.template))) continue;
-                for(int slot=0;slot<visibleSlots;slot++) if(ItemStack.isEmpty(items[slot])) {
-                    identities[slot]=entry.template;
-                    items[slot]=entry.template.withQuantity((int)Math.min(remaining[i],Math.max(1,entry.template.getItem().getMaxStack())));
+            for(int slot=0;slot<visibleSlots;slot++) {
+                var identity=identities[slot];
+                if(identity==null) continue;
+                for(int i:indicesByItem.getOrDefault(identity.getItemId(),List.of())) {
+                    if(remaining[i]<=0 || !entries.get(i).template.isStackableWith(identity)) continue;
+                    int quantity=(int)Math.min(remaining[i],Math.max(1,identity.getItem().getMaxStack()));
+                    items[slot]=identity.withQuantity(quantity);
+                    remaining[i]-=quantity;
+                    represented[i]=true;
                     break;
                 }
+            }
+            int nextFree=0;
+            for(int i=0;!retainingSlots && i<entries.size();i++) {
+                var entry=entries.get(i);
+                if(remaining[i]==0 || represented[i]) continue;
+                while(nextFree<visibleSlots && !ItemStack.isEmpty(items[nextFree])) nextFree++;
+                if(nextFree==visibleSlots) break;
+                identities[nextFree]=entry.template;
+                items[nextFree]=entry.template.withQuantity((int)Math.min(remaining[i],Math.max(1,entry.template.getItem().getMaxStack())));
+                nextFree++;
             }
             itemsCount=(int)Arrays.stream(items).filter(s->!ItemStack.isEmpty(s)).count();
             return !Arrays.equals(old,items);
@@ -111,7 +138,7 @@ public final class CatalogContainer extends SafeItemContainer {
         try {
             if(--writing==0) {
                 if(!Arrays.equals(baseline,items)) network.commitProjection(baseline,items);
-                int visibleSlots=viewport==null?capacity:viewport.capacity();
+                int visibleSlots=depositSlot();
                 for(int i=0;i<visibleSlots;i++) if(!ItemStack.isEmpty(items[i])) identities[i]=items[i].withQuantity(1);
             }
         } finally {super.unlockForWrite();}

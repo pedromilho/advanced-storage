@@ -1,0 +1,29 @@
+$C = "../Common.ui";
+$Tooltip = "StorageTooltip.ui";
+
+@Button = Button {
+  Visible: false;
+  Disabled: true;
+  Anchor: (Width: 84, Height: 56, Right: 5);
+  Style: $C.@SecondaryButtonStyle;
+  TextTooltipStyle: $Tooltip.@ItemTooltipCommon;
+  TextTooltipShowDelay: 0.35;
+  Group #Selected {
+    Visible: false;
+    HitTestVisible: false;
+    Anchor: (Full: 0);
+    Background: (TexturePath: "../Common/HeaderTabSelectedBackground.png", Border: 7);
+  }
+  AssetImage #Icon {
+    Visible: false;
+    HitTestVisible: false;
+    Anchor: (Width: 40, Height: 40);
+  }
+  Label #Name {
+    Visible: false;
+    HitTestVisible: false;
+    Anchor: (Full: 0);
+    Padding: (Horizontal: 4);
+    Style: ( ...$C.@DefaultLabelStyle, FontSize: 16, Wrap: true, HorizontalAlignment: Center, VerticalAlignment: Center );
+  }
+};

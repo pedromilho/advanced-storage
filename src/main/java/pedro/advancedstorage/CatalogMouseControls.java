@@ -11,7 +11,7 @@ import java.util.Objects;
 /** Converts local mouse gestures into changes to the Catalog's row viewport. */
 final class CatalogMouseControls implements AutoCloseable {
     private static final int WHEEL_NOTCH = 120;
-    private static final int ROWS_PER_NOTCH = 3;
+    private static final int ROWS_PER_NOTCH = 1;
     private static final int QUEUE_LIMIT = 64;
 
     private final CatalogSettingsPage page;
@@ -98,7 +98,13 @@ final class CatalogMouseControls implements AutoCloseable {
         }
         if(!page.active) return;
         var rail=page.scrollRail();
-        int activeGrid=page.scrollGrid();
+        int activeGrid=CatalogGestures.NETWORK;
+        boolean storageVisible=page.selectedBench==null;
+        if(!storageVisible) {
+            dragGrid=-1;
+            trackSegment=-1;
+            wheelRemainder=0;
+        }
         int target=rail.firstRow();
         for(var sample:samples) {
             if(sample.focusLost()) {
@@ -120,7 +126,7 @@ final class CatalogMouseControls implements AutoCloseable {
                 shiftButtonHeld=sample.shiftHeld() && trackSegment<0;
                 // The native Shift-click packet handles the slot under the pointer on press.
                 if(grid!=-1) startShiftSweep(grid,slot,false);
-                if(rail.segmentTouchesThumb(trackSegment,CatalogSettingsPage.SCROLL_SEGMENTS)) {
+                if(storageVisible && rail.segmentTouchesThumb(trackSegment,CatalogSettingsPage.SCROLL_SEGMENTS)) {
                     dragGrid=activeGrid;
                     dragStartRow=target;
                     dragStartY=sample.cursorY();
@@ -142,7 +148,7 @@ final class CatalogMouseControls implements AutoCloseable {
                 // The legacy button may also activate when the pointer is released over the track.
                 suppressClickUntil=System.nanoTime()+500_000_000L;
             }
-            if(sample.wheelDelta()!=0 && dragGrid<0 && (grid==activeGrid || trackSegment>=0)) {
+            if(storageVisible && sample.wheelDelta()!=0 && dragGrid<0 && (grid==activeGrid || trackSegment>=0)) {
                 wheelRemainder+=sample.wheelDelta();
                 int notches=wheelRemainder/WHEEL_NOTCH;
                 wheelRemainder%=WHEEL_NOTCH;

@@ -215,10 +215,16 @@ public final class StorageNetwork {
     }
     public List<StoredItem> contents() {
         var result=new ArrayList<StoredItem>();
+        var byItem=new HashMap<String,List<StoredItem>>();
         for(var seal:seals) for(var entry:seal.data.entries) {
-            var same=result.stream().filter(e->e.template.isStackableWith(entry.template)).findFirst();
+            var matches=byItem.computeIfAbsent(entry.template.getItemId(),ignored->new ArrayList<>());
+            var same=matches.stream().filter(e->e.template.isStackableWith(entry.template)).findFirst();
             if(same.isPresent()) same.get().count+=entry.count;
-            else result.add(new StoredItem(entry.template,entry.count));
+            else {
+                var item=new StoredItem(entry.template,entry.count);
+                matches.add(item);
+                result.add(item);
+            }
         }
         result.sort(Comparator.comparing(e->e.template.getItemId()));
         return result;
@@ -248,7 +254,9 @@ public final class StorageNetwork {
         return items;
     }
     private static void restore(ItemContainer inventory,List<ItemStack> items) {
-        for(short slot=0;slot<inventory.getCapacity();slot++) inventory.setItemStackForSlot(slot,items.get(slot));
+        for(short slot=0;slot<inventory.getCapacity();slot++) {
+            if(!Objects.equals(inventory.getItemStack(slot),items.get(slot))) inventory.setItemStackForSlot(slot,items.get(slot),false);
+        }
     }
     public static boolean insertSeal(World world,Pos p,ItemContainer source,short sourceSlot) {
         var container=archive(world,p);
@@ -278,59 +286,144 @@ public final class StorageNetwork {
             dirty(world,p);return true;
         } catch(RuntimeException ex) {container.setItemStackForSlot(slot,seal);restore(target,before);throw ex;}
     }
-    long[] ingredientAvailability(List<MaterialQuantity> inputs) {
-        var available=new long[inputs.size()];
-        if(!active() || inputs.isEmpty()) return available;
-
-        // Reserve earlier ingredients from a copy of the stock, in the same order as crafting.
-        // A stack that matches two ingredient rows can only satisfy each unit once.
-        var entries=seals.stream().flatMap(seal->seal.data.entries.stream()).toList();
-        var stock=entries.stream().mapToInt(entry->entry.count).toArray();
-        for(int i=0;i<inputs.size();i++) {
-            var material=inputs.get(i);
-            int needed=material.getQuantity();
-            for(int j=0;j<stock.length;j++) {
-                if(stock[j]==0 || !CraftingManager.matches(material,entries.get(j).template)) continue;
-                available[i]+=stock[j];
-                int reserved=Math.min(needed,stock[j]);
-                stock[j]-=reserved;
-                needed-=reserved;
+    record RecipeAvailability(long[] ingredients,int craftable) {}
+    record IngredientStock(ItemStack template,int count,short playerSlot) {}
+    record RecipeStock(boolean online,List<IngredientStock> entries) {
+        RecipeStock withInventory(ItemContainer inventory) {
+            if(!online || inventory==null) return this;
+            var combined=new ArrayList<>(entries);
+            for(short slot=0;slot<inventory.getCapacity();slot++) {
+                var stack=inventory.getItemStack(slot);
+                if(!ItemStack.isEmpty(stack)) combined.add(new IngredientStock(stack,stack.getQuantity(),slot));
             }
+            return new RecipeStock(true,combined);
         }
-        return available;
+
+        RecipeAvailability availability(List<MaterialQuantity> inputs,int limit) {
+            return reserve(inputs,limit,counts());
+        }
+
+        private int[] counts() {
+            return entries.stream().mapToInt(IngredientStock::count).toArray();
+        }
+
+        private RecipeAvailability reserve(List<MaterialQuantity> inputs,int limit,int[] stock) {
+            var available=new long[inputs.size()];
+            if(!online || limit<=0) return new RecipeAvailability(available,0);
+            if(inputs.isEmpty()) return new RecipeAvailability(available,limit);
+
+            // Plan each craft in order, so overlapping ingredient filters share the same stock.
+            for(int craft=0;craft<limit;craft++) {
+                boolean complete=true;
+                for(int i=0;i<inputs.size();i++) {
+                    var material=inputs.get(i);
+                    int needed=material.getQuantity();
+                    for(int j=0;j<stock.length && needed>0;j++) {
+                        if(stock[j]==0 || !CraftingManager.matches(material,entries.get(j).template())) continue;
+                        int reserved=Math.min(needed,stock[j]);
+                        stock[j]-=reserved;
+                        needed-=reserved;
+                    }
+                    if(craft==0) available[i]=material.getQuantity()-needed;
+                    if(needed>0) complete=false;
+                }
+                if(!complete) return new RecipeAvailability(available,craft);
+            }
+            return new RecipeAvailability(available,limit);
+        }
     }
+
+    boolean hasIngredients(List<MaterialQuantity> inputs) {
+        return recipeAvailability(inputs,1).craftable()==1;
+    }
+    RecipeAvailability recipeAvailability(List<MaterialQuantity> inputs,int limit) {
+        return recipeStock().availability(inputs,limit);
+    }
+    RecipeStock recipeStock() {
+        if(!active()) return new RecipeStock(false,List.of());
+        var entries=seals.stream().flatMap(seal->seal.data.entries.stream())
+            .map(entry->new IngredientStock(entry.template,entry.count,(short)-1)).toList();
+        return new RecipeStock(true,entries);
+    }
+
+    enum CraftResult { COMPLETE,OFFLINE,MISSING_INGREDIENTS,NO_OUTPUT_SPACE }
 
     /** Plan all ingredient removals before changing any seal or output inventory. */
     public boolean craft(List<MaterialQuantity> inputs,List<ItemStack> outputs,ItemContainer destination) {
-        return processRecipe(inputs,outputs,destination,false);
+        return craft(inputs,1,outputs,null,destination)==CraftResult.COMPLETE;
+    }
+    CraftResult craft(List<MaterialQuantity> inputs,int copies,List<ItemStack> outputs,
+                      ItemContainer inventory,ItemContainer destination) {
+        return processRecipe(inputs,copies,outputs,inventory,destination,false);
     }
     boolean salvage(List<MaterialQuantity> inputs,List<ItemStack> outputs) {
         if(inputs.isEmpty() || outputs.isEmpty()) return false;
-        return processRecipe(inputs,outputs,null,true);
+        return processRecipe(inputs,1,outputs,null,null,true)==CraftResult.COMPLETE;
     }
-    private boolean processRecipe(List<MaterialQuantity> inputs,List<ItemStack> outputs,
-                                  ItemContainer destination,boolean outputToNetwork) {
-        if(!active() || !outputToNetwork && destination==null && !outputs.isEmpty())return false;
-        for(var material:inputs) {
-            int remaining=material.getQuantity();
-            for(var seal:seals)for(var entry:new ArrayList<>(seal.data.entries)) {
-                if(remaining>0 && CraftingManager.matches(material,entry.template))
-                    remaining-=seal.data.remove(entry.template,Math.min(remaining,entry.count));
-            }
-            if(remaining>0)return false;
-        }
-        if(outputToNetwork) for(var output:outputs) {
-            if(ItemStack.isEmpty(output) || SealData.capacity(output)>0) return false;
-            int remaining=output.getQuantity();
-            for(var seal:seals) remaining-=seal.data.insert(output,remaining);
-            if(remaining>0) return false;
-        }
-        if(destination!=null&&!destination.canAddItemStacks(outputs,true,true))return false;
-        var updates=prepare();var before=destination==null?null:snapshot(destination);
+    private CraftResult processRecipe(List<MaterialQuantity> inputs,int copies,List<ItemStack> outputs,
+                                      ItemContainer inventory,ItemContainer destination,boolean outputToNetwork) {
+        if(!active()) return CraftResult.OFFLINE;
+        if(!outputToNetwork && destination==null && !outputs.isEmpty()) return CraftResult.NO_OUTPUT_SPACE;
+        var stock=recipeStock().withInventory(inventory);
+        var remaining=stock.counts();
+        if(stock.reserve(inputs,copies,remaining).craftable()!=copies) return CraftResult.MISSING_INGREDIENTS;
+
+        var consumed=new LinkedHashMap<Short,ItemStack>();
+        List<ItemStack> outputBefore=null;
+        boolean complete=false;
         try {
-            if(destination!=null&&!destination.addItemStacks(outputs,true,true,true).succeeded())throw new IllegalStateException("Craft output rejected");
-            commit(updates);return true;
-        }catch(RuntimeException ex){if(before!=null)restore(destination,before);throw ex;}
+            for(int i=0;i<remaining.length;i++) {
+                var entry=stock.entries().get(i);
+                int quantity=entry.count()-remaining[i];
+                if(entry.playerSlot()<0 || quantity==0) continue;
+                var slot=entry.playerSlot();
+                var original=entry.template();
+                consumed.put(slot,original);
+                var transaction=inventory.removeItemStackFromSlot(slot,original,quantity,true,true);
+                if(!transaction.succeeded()) return CraftResult.MISSING_INGREDIENTS;
+            }
+            if(destination!=null && !outputs.isEmpty()) {
+                // An ingredient may have freed a slot in the output inventory.
+                outputBefore=snapshot(destination);
+                for(var output:outputs) {
+                    // Merge compatible stacks before filling empty slots. The game enforces stack limits.
+                    var transaction=destination.addItemStack(output,true,false,true);
+                    if(!transaction.succeeded() || !ItemStack.isEmpty(transaction.getRemainder())) return CraftResult.NO_OUTPUT_SPACE;
+                }
+            }
+            boolean sealsChanged=consumeSealIngredients(remaining);
+            if(outputToNetwork) for(var output:outputs) {
+                if(ItemStack.isEmpty(output) || SealData.capacity(output)>0) return CraftResult.NO_OUTPUT_SPACE;
+                int quantity=output.getQuantity();
+                for(var seal:seals) quantity-=seal.data.insert(output,quantity);
+                if(quantity>0) return CraftResult.NO_OUTPUT_SPACE;
+            }
+            if(sealsChanged || outputToNetwork) commit(prepare());
+            complete=true;
+            return CraftResult.COMPLETE;
+        } finally {
+            if(!complete) {
+                if(outputBefore!=null) restore(destination,outputBefore);
+                consumed.forEach((slot,stack)->{
+                    if(!Objects.equals(inventory.getItemStack(slot),stack)) inventory.setItemStackForSlot(slot,stack,false);
+                });
+            }
+        }
+    }
+
+    private boolean consumeSealIngredients(int[] remaining) {
+        boolean changed=false;
+        int index=0;
+        // The Network entries come first in RecipeStock and use the order of the seal snapshots.
+        for(var seal:seals) for(var iterator=seal.data.entries.iterator();iterator.hasNext();) {
+            var entry=iterator.next();
+            int quantity=remaining[index++];
+            if(quantity==entry.count) continue;
+            changed=true;
+            entry.count=quantity;
+            if(quantity==0) iterator.remove();
+        }
+        return changed;
     }
     public int deposit(ItemContainer source,short slot) {
         if(!active()) return 0;

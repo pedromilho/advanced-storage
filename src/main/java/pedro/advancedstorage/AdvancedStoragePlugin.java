@@ -45,7 +45,12 @@ public final class AdvancedStoragePlugin extends JavaPlugin {
             return true;
         });
     }
+    @Override protected void start() {
+        EquivalencyEmc.connect(getLogger());
+    }
+
     @Override protected void shutdown() {
+        EquivalencyEmc.disconnect();
         NetworkBenches.shutdown();
         if(inventoryKey!=null) com.hypixel.hytale.server.core.io.adapter.PacketAdapters.deregisterInbound(inventoryKey);
         CatalogSettingsPage.OPEN.values().forEach(CatalogSettingsPage::stopMouseControls);

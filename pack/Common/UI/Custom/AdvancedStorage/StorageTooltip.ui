@@ -42,6 +42,24 @@
 @ArrowUncommon = PatchStyle(TexturePath: "Tooltip/ItemTooltipUncommonArrow.png");
 @ArrowUpUncommon = PatchStyle(TexturePath: "Tooltip/ItemTooltipUncommonArrowUp.png");
 @NameUncommon = LabelStyle(RenderBold: true, FontSize: 18, Wrap: true, TextColor: #3e9049);
+@ItemTooltipLabel = LabelStyle(Wrap: true, FontSize: 16, TextColor: #c9d2dd);
+@ItemTooltipCommon = TextTooltipStyle(Background: @BodyCommon, LabelStyle: @ItemTooltipLabel, MaxWidth: 336, Padding: 20);
+@ItemTooltipDebug = @ItemTooltipCommon;
+@ItemTooltipDeveloper = @ItemTooltipCommon;
+@ItemTooltipEpic = TextTooltipStyle(...@ItemTooltipCommon, Background: @BodyEpic);
+@ItemTooltipJunk = TextTooltipStyle(...@ItemTooltipCommon, Background: @BodyJunk);
+@ItemTooltipLegendary = TextTooltipStyle(...@ItemTooltipCommon, Background: @BodyLegendary);
+@ItemTooltipRare = TextTooltipStyle(...@ItemTooltipCommon, Background: @BodyRare);
+@ItemTooltipTechnical = TextTooltipStyle(...@ItemTooltipCommon, Background: @BodyTechnical);
+@ItemTooltipTemplate = @ItemTooltipTechnical;
+@ItemTooltipTool = TextTooltipStyle(...@ItemTooltipCommon, Background: @BodyTool);
+@ItemTooltipUncommon = TextTooltipStyle(...@ItemTooltipCommon, Background: @BodyUncommon);
+@IdleItemTooltip = TextTooltipStyle(
+  Background: #000000(0.0),
+  LabelStyle: (FontSize: 8, TextColor: #000000(0.0)),
+  MaxWidth: 16,
+  Padding: 0
+);
 Group #StorageTooltipCanvas {
   Anchor: (Width: 1120, Height: 700);
   HitTestVisible: false;
@@ -51,6 +69,11 @@ Group #StorageTooltipCanvas {
     Anchor: (Left: 0, Top: 0, Width: 320, Height: 120);
     Background: @BodyCommon;
     Group #StorageTooltipArrow { Anchor: (Left: 143, Bottom: -8, Width: 33, Height: 24); Background: @ArrowCommon; }
+    Label #StorageTooltipStyledText {
+      Visible: false;
+      Anchor: (Full: 20);
+      Style: @ItemTooltipLabel;
+    }
     Group #StorageTooltipContent {
       Anchor: (Left: 24, Top: 21, Right: 24, Bottom: 24);
       LayoutMode: Top;

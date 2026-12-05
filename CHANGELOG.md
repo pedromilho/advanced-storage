@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.6
+
+- Added workbench-style recipe tabs and grouped recipes by availability and required tier.
+- Added missing ingredient indicators, bench upgrade costs, and upgrade progress.
+- Crafting can use ingredients from the player inventory and the network. Craft x10 completes instantly, and crafted items fill existing stacks first.
+- Improved scrolling in Network Storage, recipe grids, and recipe tabs.
+- Updated Catalog tooltips, fixed raw tags in item descriptions, and added optional Advanced Equivalency EMC support.
+- Fixed double-click stacking pulling items from Network Storage.
+
 ## 1.0.5
 
 - Fixed duplicate Shift-click withdrawals in single-player.

@@ -119,7 +119,7 @@ public final class CatalogGestures {
         var section=sections.get(grid);
         return section!=null && slot!=null && slot>=0 && slot<section.container.getCapacity();
     }
-    private ItemStack shown(int grid,int slot) {
+    ItemStack shown(int grid,int slot) {
         var values=displayed.get(grid);return values==null || slot>=values.length?null:values[slot];
     }
     private boolean matches(Selection source) {
@@ -147,6 +147,9 @@ public final class CatalogGestures {
         var values=displayed.get(grid);
         if(values!=null && slot<values.length) values[slot]=sections.get(grid).container.getItemStack((short)slot);
     }
+    private static boolean isPlayerGrid(int grid) {
+        return grid==INVENTORY || grid==HOTBAR || grid==BACKPACK;
+    }
     private Result gather(int grid,int slot) {
         var target=sections.get(grid).container;
         var expected=shown(grid,slot);
@@ -155,9 +158,9 @@ public final class CatalogGestures {
         cancel();resetGrid=grid;placedOnPress.add(grid+":"+slot);
         int maximum=current.getItem().getMaxStack();
         boolean changed=false;
-        // Prefer loose player stacks before taking more from the network.
         var order=new ArrayList<>(sections.keySet());
-        order.sort(Comparator.comparingInt(id->id==NETWORK?1:0));
+        if(isPlayerGrid(grid)) order.removeIf(id->!isPlayerGrid(id));
+        else order.sort(Comparator.comparingInt(id->id==NETWORK?1:0));
         for(int sourceGrid:order) {
             var source=sections.get(sourceGrid);
             for(int sourceSlot=0;sourceSlot<source.container.getCapacity();sourceSlot++) {
@@ -294,7 +297,7 @@ public final class CatalogGestures {
             cancel();return Result.STALE;
         }
         // Network deposits land in a separate slot and do not interact with the visible stack.
-        boolean networkDeposit=source.grid!=NETWORK && target.container instanceof CatalogContainer catalog && catalog.viewport!=null;
+        boolean networkDeposit=source.grid!=NETWORK && target.container instanceof CatalogContainer;
         if(one && !networkDeposit && !ItemStack.isEmpty(currentTarget) && (!currentTarget.isStackableWith(source.expected)
                 || currentTarget.getQuantity()>=currentTarget.getItem().getMaxStack())) return Result.REJECTED;
         int quantity=one?1:source.quantity;
