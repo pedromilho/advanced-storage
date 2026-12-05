@@ -90,6 +90,12 @@ Group #StorageTooltipCanvas {
         Group { Anchor: (Height: 1); Background: #25262c; }
         Label #StorageTooltipStats { Padding: (Top: 6); FlexWeight: 1; Style: (TextColor: #bca57a, FontSize: 14, Wrap: true); }
       }
+      Label #StorageTooltipEmc {
+        Visible: false;
+        Anchor: (Height: 0);
+        Padding: (Top: 8);
+        Style: (TextColor: #FFD700, FontSize: 14, Wrap: true);
+      }
     }
   }
 }

@@ -16,10 +16,10 @@ import pedro.advancedstorage.ui.TooltipPlacement;
 /** Page-owned replacement: never creates the client's global ItemTooltipLayer. */
 public final class StorageTooltip {
     public record Content(String name,String id,String quality,String skin,boolean showQuality,String description,String stats) {}
-    private record NetworkContent(Content item,long emc) {}
+    private record NetworkContent(Content item,EquivalencyEmc.Values emc) {}
     private Integer grid,slot;
     private Content mounted;
-    private long mountedEmc=EquivalencyEmc.UNAVAILABLE;
+    private EquivalencyEmc.Values mountedEmc;
     private NetworkContent networkMounted;
     private String geometry="";
     static final String UI_DOCUMENT="AdvancedStorage/StorageTooltip.ui";
@@ -73,9 +73,9 @@ public final class StorageTooltip {
         networkMounted=null;
     }
 
-    private void renderNetworkTooltip(UICommandBuilder commands,ItemStack stack,Content item) {
+    private void renderNetworkTooltip(UICommandBuilder commands,ItemStack stack,Content item,long quantity) {
         hideCard(commands);
-        var current=new NetworkContent(item,EquivalencyEmc.value(stack.getItemId()));
+        var current=new NetworkContent(item,EquivalencyEmc.values(stack.getItemId(),quantity));
         if(current.equals(networkMounted)) return;
         commands.set(NETWORK_GRID+".TextTooltipStyle",Value.ref(UI_DOCUMENT,"ItemTooltip"+item.skin()));
         commands.set(NETWORK_GRID+".TooltipTextSpans",itemText(stack,item,current.emc()));
@@ -196,14 +196,14 @@ public final class StorageTooltip {
     }
 
     static Message itemText(ItemStack stack,Content item) {
-        return itemText(stack,item,EquivalencyEmc.value(stack.getItemId()));
+        return itemText(stack,item,EquivalencyEmc.values(stack.getItemId(),stack.getQuantity()));
     }
 
-    private static Message itemText(ItemStack stack,Content item,long emc) {
-        return itemText(stack,item,descriptionPreview(item.description(),STYLED_TEXT_WIDTH,MAX_DESCRIPTION_LINES),item.stats(),emc);
+    private static Message itemText(ItemStack stack,Content item,EquivalencyEmc.Values emc) {
+        return itemText(stack,item,descriptionPreview(item.description(),STYLED_TEXT_WIDTH,MAX_DESCRIPTION_LINES),item.stats(),emc.text());
     }
 
-    private static Message itemText(ItemStack stack,Content item,List<String> description,String stats,long emc) {
+    private static Message itemText(ItemStack stack,Content item,List<String> description,String stats,String emc) {
         var name=Message.raw(item.name()).bold(true);
         var color=itemQuality(stack).getTextColor();
         if(color!=null) {
@@ -214,7 +214,7 @@ public final class StorageTooltip {
         text.insert(Message.raw("\n"+item.id()).italic(true).color("#838383"));
         if(!description.isEmpty()) text.insert(Message.raw("\n\n"+String.join("\n",description)).color("#a1a4ab"));
         if(!stats.isBlank()) text.insert(Message.raw("\n\n"+stats).color("#bca57a"));
-        if(emc!=EquivalencyEmc.UNAVAILABLE) text.insert(Message.raw("\n\nEMC: "+emc).color("#FFD700"));
+        if(!emc.isEmpty()) text.insert(Message.raw("\n\n"+emc).color("#FFD700"));
         return text;
     }
 
@@ -235,7 +235,8 @@ public final class StorageTooltip {
         if(!page.archive && grid==CatalogGestures.NETWORK) {
             long stored=0;
             for(var entry:page.displayedNetworkTotals) if(entry.template.isStackableWith(stack)) stored+=entry.count;
-            renderNetworkTooltip(commands,stack,content(stack,page.tooltipLanguage(),stored));
+            // Use the displayed quantity even when the seals hold more than one transferable stack.
+            renderNetworkTooltip(commands,stack,content(stack,page.tooltipLanguage(),stored),stored>0?stored:stack.getQuantity());
             return;
         }
         hideNetworkTooltip(commands);
@@ -257,21 +258,22 @@ public final class StorageTooltip {
         var cell=new GridViewport.Cell(x+slot%columns*step,y+slot/columns*step,cellSize,cellSize);
         int panelWidth=page.archive?630:1120;
         int panelHeight=page.archive?246+rows*60+(page.backpack==null || page.backpack.getCapacity()==0?0:26+Math.min(180,((page.backpack.getCapacity()+8)/9)*60))+(page.notice.isEmpty()?0:26):page.catalogHeight();
-        if(network || benches) renderStyled(commands,stack,current,cell,panelWidth,panelHeight,page.archive);
-        else renderPlayerTooltip(commands,current,cell,panelWidth,panelHeight,page.archive);
+        var emc=EquivalencyEmc.values(stack.getItemId(),stack.getQuantity());
+        if(network || benches) renderStyled(commands,stack,current,emc,cell,panelWidth,panelHeight,page.archive);
+        else renderPlayerTooltip(commands,current,emc,cell,panelWidth,panelHeight,page.archive);
     }
 
-    private void renderStyled(UICommandBuilder commands,ItemStack stack,Content current,GridViewport.Cell cell,
+    private void renderStyled(UICommandBuilder commands,ItemStack stack,Content current,EquivalencyEmc.Values emc,GridViewport.Cell cell,
                               int panelWidth,int panelHeight,boolean topLeft) {
         selectStyle(commands,true);
-        long emc=EquivalencyEmc.value(stack.getItemId());
+        String emcText=emc.text();
         var description=descriptionPreview(current.description(),STYLED_TEXT_WIDTH,MAX_DESCRIPTION_LINES);
         var stats=wrapBody(current.stats(),STYLED_TEXT_WIDTH);
         String title=current.name()+(current.showQuality()?"  •  "+current.quality():"");
         int lines=wrapBody(title,STYLED_TEXT_WIDTH).size()+wrapBody(current.id(),STYLED_TEXT_WIDTH).size();
         if(!description.isEmpty()) lines+=1+description.size();
         if(!stats.isEmpty()) lines+=1+stats.size();
-        if(emc!=EquivalencyEmc.UNAVAILABLE) lines+=2;
+        if(!emcText.isEmpty()) lines+=1+wrapBody(emcText,STYLED_TEXT_WIDTH).size();
         int height=STYLED_PADDING*2+lines*BODY_LINE_HEIGHT;
         var box=TooltipPlacement.place(cell,STYLED_WIDTH,height,panelWidth,panelHeight,true);
         String nextGeometry=panelWidth+":"+panelHeight+":"+box.left()+":"+box.top()+":"+height;
@@ -279,32 +281,34 @@ public final class StorageTooltip {
             positionCard(commands,box,panelWidth,panelHeight,topLeft);
             geometry=nextGeometry;
         }
-        if(!current.equals(mounted) || emc!=mountedEmc) {
+        if(!current.equals(mounted) || !emc.equals(mountedEmc)) {
             commands.set(PAGE_HOST+"#StorageTooltip.Background",Value.ref(UI_DOCUMENT,"Body"+current.skin()));
-            commands.set(PAGE_HOST+"#StorageTooltipStyledText.TextSpans",itemText(stack,current,description,String.join("\n",stats),emc));
+            commands.set(PAGE_HOST+"#StorageTooltipStyledText.TextSpans",itemText(stack,current,description,String.join("\n",stats),emcText));
             mounted=current;
             mountedEmc=emc;
         }
         showCard(commands);
     }
 
-    private void renderPlayerTooltip(UICommandBuilder commands,Content current,GridViewport.Cell cell,
+    private void renderPlayerTooltip(UICommandBuilder commands,Content current,EquivalencyEmc.Values emc,GridViewport.Cell cell,
                                      int panelWidth,int panelHeight,boolean archive) {
         selectStyle(commands,false);
         int width=Math.min(480,Math.max(320,Math.max(current.name.length()*10+48,current.id.length()*7+48)));
         var statLines=wrapBody(current.stats,width-52);
         int statsHeight=statLines.isEmpty()?0:17+statLines.size()*BODY_LINE_HEIGHT;
+        var emcLines=wrapBody(emc.text(),width-52);
+        int emcHeight=emcLines.isEmpty()?0:8+emcLines.size()*BODY_LINE_HEIGHT;
         int idHeight=18*Math.max(1,(int)Math.ceil(current.id.length()/((width-48)/7.0)));
         int headerHeight=Math.max(24,20*(int)Math.ceil(current.name.length()*9.0/Math.max(100,width-48-(current.showQuality?current.quality.length()*7+5:0))));
-        int baseHeight=headerHeight+idHeight+45+statsHeight;
+        int baseHeight=headerHeight+idHeight+45+statsHeight+emcHeight;
         int descriptionLimit=archive?MAX_DESCRIPTION_LINES
             :Math.clamp((cell.y()-TooltipPlacement.SLOT_GAP-baseHeight-DESCRIPTION_PADDING)/BODY_LINE_HEIGHT,1,MAX_DESCRIPTION_LINES);
         var descriptionLines=descriptionPreview(current.description,width-52,descriptionLimit);
         int descriptionHeight=descriptionLines.isEmpty()?0:DESCRIPTION_PADDING+descriptionLines.size()*BODY_LINE_HEIGHT;
         int height=baseHeight+descriptionHeight;
-        var box=TooltipPlacement.place(cell,width,height,panelWidth,panelHeight,archive);
+        var box=TooltipPlacement.place(cell,width,height,panelWidth,panelHeight,archive || emcHeight>0);
         String nextGeometry=panelWidth+":"+panelHeight+":"+box.left()+":"+box.top()+":"+width+":"+height
-            +":"+box.arrowLeft()+":"+box.below()+":"+headerHeight+":"+idHeight+":"+descriptionHeight+":"+statsHeight;
+            +":"+box.arrowLeft()+":"+box.below()+":"+headerHeight+":"+idHeight+":"+descriptionHeight+":"+statsHeight+":"+emcHeight;
         boolean moved=!nextGeometry.equals(geometry);
         if(moved) {
             positionCard(commands,box,panelWidth,panelHeight,archive);
@@ -312,7 +316,8 @@ public final class StorageTooltip {
             if(box.below()) arrow.setTop(Value.of(-8));
             else arrow.setBottom(Value.of(-8));
             arrow.setWidth(Value.of(33));arrow.setHeight(Value.of(24));commands.setObject(PAGE_HOST+"#StorageTooltipArrow.Anchor",arrow);
-            for(var entry:Map.of("#StorageTooltipHeader",headerHeight,"#StorageTooltipId",idHeight,"#StorageTooltipDescriptionGroup",descriptionHeight,"#StorageTooltipStatsGroup",statsHeight).entrySet()) {
+            for(var entry:Map.of("#StorageTooltipHeader",headerHeight,"#StorageTooltipId",idHeight,"#StorageTooltipDescriptionGroup",descriptionHeight,
+                "#StorageTooltipStatsGroup",statsHeight,"#StorageTooltipEmc",emcHeight).entrySet()) {
                 var a=new Anchor();a.setHeight(Value.of(entry.getValue()));commands.setObject(PAGE_HOST+entry.getKey()+".Anchor",a);
             }
             geometry=nextGeometry;
@@ -329,6 +334,11 @@ public final class StorageTooltip {
             commands.set(PAGE_HOST+"#StorageTooltip.Background",Value.ref(UI_DOCUMENT,"Body"+current.skin));
             commands.set(PAGE_HOST+"#StorageTooltipName.Style",Value.ref(UI_DOCUMENT,"Name"+current.skin));
             mounted=current;
+        }
+        if(contentChanged || !emc.equals(mountedEmc)) {
+            commands.set(PAGE_HOST+"#StorageTooltipEmc.Visible",!emcLines.isEmpty());
+            if(!emcLines.isEmpty()) commands.set(PAGE_HOST+"#StorageTooltipEmc.Text",String.join("\n",emcLines));
+            mountedEmc=emc;
         }
         showCard(commands);
     }

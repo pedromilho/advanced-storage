@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+
+- Tooltips now show EMC per item and per stack when Advanced Equivalency is installed.
+
 ## 1.0.6
 
 - Added workbench-style recipe tabs and grouped recipes by availability and required tier.
