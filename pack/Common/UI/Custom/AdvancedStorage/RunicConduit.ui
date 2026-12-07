@@ -1,0 +1,61 @@
+$C = "../Common.ui";
+$Scroll = "Library/RecipeScroll.ui";
+
+@Port = Group {
+  Background: #202d3b;
+  Button #PortPreview {
+    Anchor: (Left: 5, Top: 4, Width: 46, Height: 42);
+    Visible: false;
+    Style: $Scroll.@RecipeButtonStyle;
+    TextTooltipShowDelay: 0.15;
+    ItemIcon #PortIcon { Anchor: (Width: 38, Height: 38); ShowItemTooltip: false; HitTestVisible: false; }
+  }
+  $C.@CheckBox #PortCheck { Anchor: (Right: 10, Top: 14, Width: 22, Height: 22); }
+  Label { Text: @Text; Anchor: (Bottom: 7, Height: 24);
+    Style: (...$C.@DefaultLabelStyle, HorizontalAlignment: Center, FontSize: 14); }
+};
+
+$C.@PageOverlay {}
+$C.@Container {
+  Anchor: (Width: 850, Height: 575);
+  #Title { $C.@Title #DirectionPageTitle { @Text = "Runic Conduit"; } }
+  #Content {
+    LayoutMode: Top;
+    Group {
+      Anchor: (Height: 44);
+      Group { Anchor: (Width: 476, Height: 44); LayoutMode: Left;
+        $C.@SecondaryTextButton #DirectionsTab { Text: "Directions"; Anchor: (Width: 152, Height: 42); }
+        Group { Anchor: (Width: 10); }
+        $C.@SecondaryTextButton #WhiteListTab { Text: "White List"; Anchor: (Width: 152, Height: 42); }
+        Group { Anchor: (Width: 10); }
+        $C.@SecondaryTextButton #BlackListTab { Text: "Black List"; Anchor: (Width: 152, Height: 42); }
+      }
+    }
+    Group { Anchor: (Height: 12); }
+    Group #Directions { FlexWeight: 1;
+      Group { Anchor: (Width: 760, Height: 264); LayoutMode: Left;
+        Group { Anchor: (Width: 370, Height: 264);
+          Label { Text: "SEND"; Anchor: (Left: 91, Top: 91, Width: 84, Height: 82); Style: (...$C.@DefaultLabelStyle, HorizontalAlignment: Center, VerticalAlignment: Center, RenderBold: true); }
+          @Port #SendFront { @Text = "Front"; Anchor: (Left: 91, Top: 0, Width: 84, Height: 82); }
+          @Port #SendRight { @Text = "Right"; Anchor: (Left: 182, Top: 91, Width: 84, Height: 82); }
+          @Port #SendBack { @Text = "Back"; Anchor: (Left: 91, Top: 182, Width: 84, Height: 82); }
+          @Port #SendLeft { @Text = "Left"; Anchor: (Left: 0, Top: 91, Width: 84, Height: 82); }
+          @Port #SendUp { @Text = "Up"; Anchor: (Left: 286, Top: 43, Width: 84, Height: 82); }
+          @Port #SendBottom { @Text = "Bottom"; Anchor: (Left: 286, Top: 139, Width: 84, Height: 82); }
+        }
+        Group { Anchor: (Width: 20); }
+        Group { Anchor: (Width: 370, Height: 264);
+          Label { Text: "RECEIVE"; Anchor: (Left: 91, Top: 91, Width: 84, Height: 82); Style: (...$C.@DefaultLabelStyle, HorizontalAlignment: Center, VerticalAlignment: Center, RenderBold: true); }
+          @Port #ReceiveFront { @Text = "Front"; Anchor: (Left: 91, Top: 0, Width: 84, Height: 82); }
+          @Port #ReceiveRight { @Text = "Right"; Anchor: (Left: 182, Top: 91, Width: 84, Height: 82); }
+          @Port #ReceiveBack { @Text = "Back"; Anchor: (Left: 91, Top: 182, Width: 84, Height: 82); }
+          @Port #ReceiveLeft { @Text = "Left"; Anchor: (Left: 0, Top: 91, Width: 84, Height: 82); }
+          @Port #ReceiveUp { @Text = "Up"; Anchor: (Left: 286, Top: 43, Width: 84, Height: 82); }
+          @Port #ReceiveBottom { @Text = "Bottom"; Anchor: (Left: 286, Top: 139, Width: 84, Height: 82); }
+        }
+      }
+    }
+    Group #FilterHost { Visible: false; FlexWeight: 1; }
+  }
+}
+$C.@BackButton {}

@@ -3,7 +3,7 @@
     "Name": "server.items.AdvancedStorage_Travelers_Catalog.name",
     "Description": "server.items.AdvancedStorage_Travelers_Catalog.description"
   },
-  "PlayerAnimationsId": "Item",
+  "PlayerAnimationsId": "Torch",
   "Categories": [
     "Upgrade"
   ],
@@ -38,6 +38,9 @@
     "AdvancedStorageRole": [
       "TravelersCatalog"
     ]
+  },
+  "Utility": {
+    "Usable": true
   },
   "Interactions": {
     "Secondary": {

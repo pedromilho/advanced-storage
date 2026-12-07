@@ -20,6 +20,7 @@ public final class AdvancedStoragePlugin extends JavaPlugin {
             .register("AdvancedStorageConduit", ConduitConnections.class, ConduitConnections.CODEC);
         ArchiveItemGate.register(getChunkStoreRegistry());
         ArcaneItemExporter.register(getChunkStoreRegistry());
+        PipeSource.register(getChunkStoreRegistry());
         getEventRegistry().register(EventPriority.FIRST, LoadedAssetsEvent.class, BlockType.class,
             (LoadedAssetsEvent<String, BlockType, BlockTypeAssetMap<String, BlockType>> event) ->
                 event.getLoadedAssets().values().forEach(ArchiveItemGate::tagTransferEndpoint));

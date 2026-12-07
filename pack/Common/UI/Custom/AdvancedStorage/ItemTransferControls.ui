@@ -7,7 +7,7 @@ Group {
   Group #TransferOptions {
     Anchor: (Width: 112);
     LayoutMode: Top;
-    Label { Text: "Transfer"; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
+    Label #TransferMode { Text: "Transfer"; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
     Group {
       Anchor: (Height: 34);
       $C.@CheckBox #Receive { Anchor: (Left: 0, Top: 6, Width: 22, Height: 22); }

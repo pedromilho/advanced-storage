@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+
+- Runic Conduits, Archive Item Gates, and Arcane Item Exporters can move items without a storage network.
+- Gates and Exporters can supply compatible processing benches such as Furnaces and collect their finished outputs.
+- Conduits and Gates share a direction settings screen with a whitelist, a blacklist, and Shift-click filter editing.
+- Conduits support chests placed on top and can connect from below. Only conduits next to a compatible inventory show an interaction prompt.
+- The Traveler's Catalog works from the off-hand.
+- Added Deposit All to the Catalog. It leaves the hotbar and Storage Seals in place.
+- Crafting and bench upgrades are free in Creative mode.
+
 ## 1.0.7
 
 - Tooltips now show EMC per item and per stack when Advanced Equivalency is installed.

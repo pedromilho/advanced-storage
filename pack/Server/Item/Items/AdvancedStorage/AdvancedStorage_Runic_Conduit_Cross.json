@@ -36,6 +36,15 @@
     "HitboxType": "AdvancedStorage_Runic_Conduit_Cross",
     "VariantRotation": "NESW",
     "IgnoreSupportWhenPlaced": true,
+    "Supporting": {
+      "North": [{ "FaceType": "Full" }],
+      "East": [{ "FaceType": "Full" }],
+      "South": [{ "FaceType": "Full" }],
+      "West": [{ "FaceType": "Full" }],
+      "Up": [{ "FaceType": "Full" }],
+      "Down": [{ "FaceType": "Full" }]
+    },
+    "Tags": { "AdvancedStorageRole": ["Conduit"] },
     "Flags": {},
     "BlockParticleSetId": "Metal",
     "BlockSoundSetId": "Metal",
@@ -46,6 +55,18 @@
       "Breaking": {
         "GatherType": "Rocks"
       }
+    },
+    "State": {
+      "Definitions": {
+        "Endpoint": {
+          "Interactions": {
+            "Use": { "Interactions": [{ "Type": "AdvancedStorageOpen" }] }
+          }
+        }
+      }
+    },
+    "BlockEntity": {
+      "Components": { "AdvancedStoragePipeSource": {} }
     },
     "ConnectedBlockRuleSet": {
       "Type": "AdvancedStorageConduit",

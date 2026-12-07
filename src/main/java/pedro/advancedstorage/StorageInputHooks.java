@@ -21,8 +21,11 @@ final class StorageInputHooks implements SubPacketHandler {
         IWorldPacketHandler.<SmartMoveItemStack>registerHandler(game,SmartMoveItemStack.PACKET_ID,(packet,playerRef,ref,world,store)->{
             if(store.getArchetype(ref).contains(PreventInventoryAccess.getComponentType())) return;
             var player=store.getComponent(ref,Player.getComponentType());
-            if(player!=null && player.getPageManager().getCustomPage() instanceof CatalogSettingsPage page
-                && page.handleQuickMove(ref,packet)) return;
+            if(player!=null) {
+                var page=player.getPageManager().getCustomPage();
+                if(page instanceof CatalogSettingsPage catalog && catalog.handleQuickMove(ref,packet)) return;
+                if(page instanceof ConduitPage conduit && conduit.handleQuickMove(ref,packet)) return;
+            }
             inventory.handle(packet);
         });
         IWorldPacketHandler.<com.hypixel.hytale.protocol.packets.window.CloseWindow>registerHandler(game,

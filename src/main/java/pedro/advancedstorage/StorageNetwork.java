@@ -32,7 +32,7 @@ public final class StorageNetwork {
     }
     public final World world;
     public final List<Pos> archives=new ArrayList<>();
-    final List<Pos> itemGates=new ArrayList<>();
+    final List<Pos> itemGates=new ArrayList<>(), exporters=new ArrayList<>(), conduitPositions=new ArrayList<>();
     public final List<Pos> catalogs=new ArrayList<>(),transmitters=new ArrayList<>();
     public final List<SealSlot> seals=new ArrayList<>();
     public final Map<String,Integer> connectedBlocks=new TreeMap<>();
@@ -49,25 +49,34 @@ public final class StorageNetwork {
         var type=BlockType.getAssetMap().getAsset(section.get(p.x,p.y,p.z));
         if(type==null) return null;
         String id=type.getId(),role;
+        String conduit=ConduitConnections.shapeId(type);
+        if(conduit!=null) return new Node("Conduit",conduitPorts(conduit,section.getRotationIndex(p.x,p.y,p.z)));
         int mask;
         if(id.contains("AdvancedStorage_Seal_Archive")) { role="Archive"; mask=63; }
-        else if(id.contains("AdvancedStorage_Arcane_Core")) { role="Core"; mask=15; }
-        else if(id.contains("AdvancedStorage_Runic_Catalog")) { role="Catalog"; mask=11; }
-        else if(id.equals("AdvancedStorage_Archive_Transmitter")) { role="Transmitter"; mask=15; }
+        else if(id.contains("AdvancedStorage_Arcane_Core")) { role="Core"; mask=47; }
+        else if(id.contains("AdvancedStorage_Runic_Catalog")) { role="Catalog"; mask=43; }
+        else if(id.equals("AdvancedStorage_Archive_Transmitter")) { role="Transmitter"; mask=47; }
         else if(id.equals(ArchiveItemGate.ITEM_ID)) { role="ItemGate"; mask=63; }
         else if(ArcaneItemExporter.isExporterBlock(id)) { role=ArcaneItemExporter.ROLE; mask=63; }
-        else if(id.startsWith("AdvancedStorage_Runic_Conduit")) {
-            role="Conduit";
-            mask=id.endsWith("_Curve")?12:id.endsWith("_T")?14:id.endsWith("_Cross")?15:
-                id.endsWith("_Up")?30:id.endsWith("_UpDown")?62:id.endsWith("_All")?63:id.endsWith("_Corner3")?28:5;
-        } else return null;
+        else return null;
+        return new Node(role,rotatePorts(mask,section.getRotationIndex(p.x,p.y,p.z)));
+    }
+
+    static int conduitPorts(String id,int rotation) {
+        int mask=id.endsWith("_Curve")?12:id.endsWith("_T")?14:id.endsWith("_Cross")?15:
+            id.endsWith("_Up")?30:id.endsWith("_UpDown")?62:id.endsWith("_All")?63:id.endsWith("_Corner3")?28:5;
+        return rotatePorts(mask,rotation);
+    }
+
+    private static int rotatePorts(int mask,int index) {
+        if(mask==63) return mask;
         int rotated=0;
-        var rotation=RotationTuple.get(section.getRotationIndex(p.x,p.y,p.z));
+        var rotation=RotationTuple.get(index);
         for(int i=0;i<6;i++) if((mask&(1<<i))!=0) {
             var d=new Vector3i(DIR[i]); rotation.applyRotationTo(d);
             for(int j=0;j<6;j++) if(d.equals(DIR[j])) rotated|=1<<j;
         }
-        return new Node(role,rotated);
+        return rotated;
     }
     private static ItemContainerBlock archiveComponent(World world,Pos p) {
         var n=node(world,p);
@@ -162,8 +171,9 @@ public final class StorageNetwork {
                 case "Catalog" -> net.catalogs.add(p);
                 case "Transmitter" -> net.transmitters.add(p);
                 case "ItemGate" -> net.itemGates.add(p);
+                case ArcaneItemExporter.ROLE -> net.exporters.add(p);
                 case "Core" -> net.cores++;
-                case "Conduit" -> net.conduits++;
+                case "Conduit" -> {net.conduits++;net.conduitPositions.add(p);}
                 case "Archive" -> {
                     net.archives.add(p);
                     var container=archive(world,p);
@@ -187,6 +197,7 @@ public final class StorageNetwork {
         return net;
     }
     public boolean active() { return cores>0 && !truncated && !invalid; }
+    boolean standalone() { return cores==0 && !truncated && !invalid; }
     public long capacity() { return seals.stream().mapToLong(s->s.data.capacity).sum(); }
     public long used() { return seals.stream().mapToLong(s->s.data.used()).sum(); }
     /** Commit the net change made by one native inventory transaction to its visible stacks. */
@@ -439,6 +450,36 @@ public final class StorageNetwork {
         catch(RuntimeException ex) { source.setItemStackForSlot(slot,item); throw ex; }
         return amount;
     }
+
+    int depositAll(ItemContainer source,java.util.function.Predicate<ItemStack> allowed) {
+        if(!active()) return 0;
+        record Deposit(short slot,ItemStack item,int amount) {}
+        var planned=new ArrayList<Deposit>();
+        int total=0;
+        for(short slot=0;slot<source.getCapacity();slot++) {
+            var item=source.getItemStack(slot);
+            if(ItemStack.isEmpty(item) || SealData.capacity(item)>0 || !allowed.test(item)) continue;
+            int amount=0;
+            for(var seal:seals) amount+=seal.data.insert(item,item.getQuantity()-amount);
+            if(amount>0) {planned.add(new Deposit(slot,item,amount));total+=amount;}
+        }
+        if(planned.isEmpty()) return 0;
+        var updates=prepare();
+        var drained=new ArrayList<Deposit>();
+        boolean committed=false;
+        try {
+            for(var deposit:planned) {
+                drained.add(deposit);
+                var tx=source.removeItemStackFromSlot(deposit.slot(),deposit.item(),deposit.amount(),true,true);
+                if(!tx.succeeded()) return 0;
+            }
+            commit(updates);
+            committed=true;
+            return total;
+        } finally {
+            if(!committed) for(var deposit:drained) source.setItemStackForSlot(deposit.slot(),deposit.item(),false);
+        }
+    }
     public int withdraw(ItemContainer target,ItemStack template,int requested) {
         if(!active() || requested<=0) return 0;
         long available=0;
@@ -447,12 +488,12 @@ public final class StorageNetwork {
         if(amount==0) return 0;
         // All-or-nothing native insertion prevents partial insertion from duplicating stored items.
         var stack=template.withQuantity(amount);
-        if(!target.canAddItemStack(stack,true,true)) return 0;
+        if(!target.canAddItemStack(stack,false,true)) return 0;
         int left=amount;
         for(var s:seals) left-=s.data.remove(template,left);
         var updates=prepare();
         var before=snapshot(target);
-        var tx=target.addItemStack(stack,true,true,true);
+        var tx=target.addItemStack(stack,true,false,true);
         if(!tx.succeeded() || !ItemStack.isEmpty(tx.getRemainder())) {restore(target,before);return 0;}
         try {commit(updates);} catch(RuntimeException ex) {restore(target,before);throw ex;}
         return amount;

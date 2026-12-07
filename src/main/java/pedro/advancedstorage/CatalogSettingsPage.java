@@ -238,6 +238,7 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
         bind(events,CustomUIEventBindingType.Activating,"#RecipeNextTabPage","recipe-tab/next",null);
         bind(events,CustomUIEventBindingType.Activating,"#CraftOne","craft-one",null);
         bind(events,CustomUIEventBindingType.Activating,"#CraftTen","craft-ten",null);
+        bind(events,CustomUIEventBindingType.Activating,"#DepositAll","deposit-all",null);
         bind(events,CustomUIEventBindingType.Activating,"#StopCraft","stop-craft",null);
         bind(events,CustomUIEventBindingType.Activating,"#UpgradeBench","upgrade-bench",null);
         commands.set("#BenchesGroup.Visible",benchWindow!=null);
@@ -294,6 +295,7 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
             commands.set("#Quantity.Disabled",view.order()==CatalogView.Order.QUANTITY);
         }
         String order=view.order()==CatalogView.Order.QUANTITY?"Quantity (highest first)":"Alphabetical (A-Z)";
+        flag(commands,"#DepositAll.Disabled",!network.active()||network.used()>=network.capacity());
         label(commands,"#Summary",String.format(Locale.US,"%,d / %,d items  |  %d item types  |  %s  |  %s%s",
             network.used(),network.capacity(),view.select(network.contents()).size(),network.active()?"Network online":"Network offline",
             remote==null?"":remote.status()+"  |  ",order));
@@ -440,7 +442,7 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
         int tier=selectedBench.tier();
         if(recipeLayout==null || tier!=layoutTier || !stock.equals(layoutStock) || !access.equals(layoutAccess)) {
             recipeLayout=CatalogRecipeLayout.arrange(recipes,tier,entry->recipeBlocker(entry,access)==null
-                && stock.availability(CraftingManager.getInputMaterials(entry.recipe()),1).craftable()==1);
+                && stock.online() && (access.creative() && !salvager || stock.availability(CraftingManager.getInputMaterials(entry.recipe()),1).craftable()==1));
             layoutTier=tier;
             layoutStock=stock;
             layoutAccess=access;
@@ -539,11 +541,18 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
         commands.setObject(selector+".Anchor",anchor);
     }
 
-    private record RecipeAccess(Set<String> knownRecipes,int memories) {}
+    private record RecipeAccess(Set<String> knownRecipes,int memories,boolean creative) {}
+
+    private static boolean isCreative(Player player) {
+        return player!=null && player.getGameMode()==com.hypixel.hytale.protocol.GameMode.Creative;
+    }
+    private static boolean isCreative(Ref<EntityStore> ref) {
+        return ref.isValid() && isCreative(ref.getStore().getComponent(ref,Player.getComponentType()));
+    }
 
     private RecipeAccess recipeAccess(Player player) {
         int memories=com.hypixel.hytale.builtin.adventure.memories.MemoriesPlugin.get().getMemoriesLevel(world.getGameplayConfig());
-        return new RecipeAccess(player==null?Set.of():Set.copyOf(player.getPlayerConfigData().getKnownRecipes()),memories);
+        return new RecipeAccess(player==null?Set.of():Set.copyOf(player.getPlayerConfigData().getKnownRecipes()),memories,isCreative(player));
     }
 
     private String recipeBlocker(CatalogRecipeTabs.TieredRecipe entry,RecipeAccess access) {
@@ -564,10 +573,15 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
         String blocker=selectedRecipe==null?null:recipeBlocker(selectedRecipe,access);
         displayedCraftBatch=0;
         if(recipe!=null) {
-            var inputs=CraftingManager.getInputMaterials(recipe);
-            var availability=stock.availability(inputs,blocker==null?RECIPE_BATCH_SIZE:1);
-            if(blocker==null) displayedCraftBatch=availability.craftable();
-            addMaterials(ingredients,inputs,availability.ingredients());
+            if(access.creative() && !salvager) {
+                if(blocker==null && stock.online()) displayedCraftBatch=RECIPE_BATCH_SIZE;
+                ingredients.add("No ingredients required in Creative");
+            } else {
+                var inputs=CraftingManager.getInputMaterials(recipe);
+                var availability=stock.availability(inputs,blocker==null?RECIPE_BATCH_SIZE:1);
+                if(blocker==null) displayedCraftBatch=availability.craftable();
+                addMaterials(ingredients,inputs,availability.ingredients());
+            }
         }
         if(salvager && recipe!=null) {
             var outputs=CraftingManager.getOutputItemStacks(recipe);
@@ -595,7 +609,7 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
         flag(commands,"#UpgradeDetails.Visible",hasUpgrade);
         boolean canUpgrade=false;
         if(hasUpgrade) {
-            var costs=selectedBench.upgradeMaterials();
+            var costs=access.creative()?List.<com.hypixel.hytale.server.core.inventory.MaterialQuantity>of():selectedBench.upgradeMaterials();
             var availability=networkStock.availability(costs,1);
             canUpgrade=availability.craftable()==1;
             label(commands,"#UpgradeTitle","Upgrade to Tier "+(selectedBench.tier()+1));
@@ -603,7 +617,8 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
                 canUpgrade?"":"Missing ingredients");
             var upgradeIngredients=new StringJoiner("\n");
             addMaterials(upgradeIngredients,costs,availability.ingredients());
-            label(commands,"#UpgradeIngredients",costs.isEmpty()?"No ingredients required":upgradeIngredients.toString());
+            label(commands,"#UpgradeIngredients",access.creative()?"No ingredients required in Creative":
+                costs.isEmpty()?"No ingredients required":upgradeIngredients.toString());
         }
         flag(commands,"#UpgradeBench.Disabled",busy||!canUpgrade);
         boolean upgrading=selectedBench.upgrading();
@@ -793,6 +808,14 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
             else if(data.action.equals("exit")) mouseControls.gridHover(data.section,data.slot,false);
         }
         notice="";
+        if(!archive && data.action.equals("deposit-all")) {
+            gestures.cancel();tooltip.clear();
+            var network=StorageNetwork.scan(world,origin);
+            var source=backpack==null?inventory:new CombinedItemContainer(inventory,backpack);
+            int amount=network.depositAll(source,item->remote==null||remote.canDeposit(item));
+            notice=amount>0?String.format(Locale.US,"Deposited %,d items.",amount):"No items deposited.";
+            var commands=new UICommandBuilder();render(commands);flush(commands,null);return;
+        }
         if(!archive&&(data.action.startsWith("bench/")||data.action.startsWith("recipe-tab/")
             ||Set.of("storage-mode","recipe","craft-one","craft-ten","stop-craft","upgrade-bench").contains(data.action))) {
             gestures.cancel();tooltip.clear();
@@ -813,17 +836,20 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
                 if(data.action.equals("stop-craft"))selectedBench.stop();
                 else if(data.action.equals("upgrade-bench")){
                     if(selectedBench.busy()||!selectedBench.hasUpgrade()) notice="Upgrade unavailable.";
+                    else if(isCreative(ref)) selectedBench.upgrade(()->isCreative(ref));
                     else selectedBench.upgrade();
                 }
                 else if(selectedRecipe!=null) {
                     var recipe=selectedRecipe.recipe();
-                    var blocker=recipeBlocker(selectedRecipe,recipeAccess(store.getComponent(ref,Player.getComponentType())));
+                    var access=recipeAccess(store.getComponent(ref,Player.getComponentType()));
+                    var blocker=recipeBlocker(selectedRecipe,access);
                     int count=data.action.equals("craft-ten")?displayedCraftBatch:1;
                     if(blocker!=null) notice=blocker+".";
                     else if(selectedBench.busy()) notice="Bench is busy.";
                     else if(count>0) {
                         var destination=new CombinedItemContainer(inventory,hotbar);
-                        selectedBench.start(recipe,count,craftIngredients(),destination,()->active&&canAccess(ref));
+                        boolean free=access.creative()&&!selectedBench.salvager();
+                        selectedBench.start(recipe,count,craftIngredients(),destination,()->active&&canAccess(ref)&&(!free||isCreative(ref)),free);
                     }
                 }
             }

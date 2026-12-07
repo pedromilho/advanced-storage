@@ -1,5 +1,17 @@
 {
   "Shapes": {
+    "ConduitPort": {
+      "Type": "TagPattern",
+      "TagPattern": "AdvancedStorage_Conduit_Port",
+      "FaceTags": {
+        "North": ["AdvancedStorage_Port"],
+        "East": ["AdvancedStorage_Port"],
+        "South": ["AdvancedStorage_Port"],
+        "West": ["AdvancedStorage_Port"],
+        "Up": ["AdvancedStorage_Port"],
+        "Down": ["AdvancedStorage_Port"]
+      }
+    },
     "Straight": {
       "Type": "Block",
       "Block": "AdvancedStorage_Runic_Conduit",
@@ -231,6 +243,9 @@
         ],
         "West": [
           "AdvancedStorage_Port"
+        ],
+        "Down": [
+          "AdvancedStorage_Port"
         ]
       }
     },
@@ -245,6 +260,9 @@
           "AdvancedStorage_Port"
         ],
         "West": [
+          "AdvancedStorage_Port"
+        ],
+        "Down": [
           "AdvancedStorage_Port"
         ]
       }
@@ -263,6 +281,9 @@
           "AdvancedStorage_Port"
         ],
         "West": [
+          "AdvancedStorage_Port"
+        ],
+        "Down": [
           "AdvancedStorage_Port"
         ]
       }

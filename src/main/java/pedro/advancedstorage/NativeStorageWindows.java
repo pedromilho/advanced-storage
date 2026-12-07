@@ -26,6 +26,15 @@ public final class NativeStorageWindows {
     }
     public static void open(Ref<EntityStore> ref,World world,StorageNetwork.Pos pos) {
         var node=StorageNetwork.node(world,pos);
+        if(node!=null && node.role().equals("Conduit") && canAccess(ref,world,pos,"Conduit")) {
+            if(!PipeSource.canConfigure(world,pos)) return;
+            var store=ref.getStore();
+            var player=store.getComponent(ref,Player.getComponentType());
+            var playerRef=store.getComponent(ref,PlayerRef.getComponentType());
+            if(player!=null && playerRef!=null && PipeSource.attach(world,pos)!=null)
+                player.getPageManager().openCustomPage(ref,store,new ConduitPage(playerRef,world,pos));
+            return;
+        }
         if(node!=null && node.role().equals(ArcaneItemExporter.ROLE) && canAccess(ref,world,pos,ArcaneItemExporter.ROLE)) {
             var store=ref.getStore();
             var player=store.getComponent(ref,Player.getComponentType());
@@ -41,7 +50,7 @@ public final class NativeStorageWindows {
             var playerRef=store.getComponent(ref,PlayerRef.getComponentType());
             var gate=ArchiveItemGate.at(world,pos);
             if(player!=null && playerRef!=null && gate!=null) {
-                player.getPageManager().openCustomPage(ref,store,new ArchiveItemGatePage(playerRef,world,pos,gate));
+                player.getPageManager().openCustomPage(ref,store,new ConduitPage(playerRef,world,pos,true));
             }
             return;
         }

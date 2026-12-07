@@ -1,0 +1,36 @@
+$C = "../Common.ui";
+@FilterSlots = ItemGridStyle(SlotSize: 36, SlotIconSize: 32, SlotSpacing: 4, SlotBackground: "../Common/BlockSelectorSlotBackground.png");
+@FilterGrid = ItemGrid {
+  Anchor: (Height: 360); SlotsPerRow: 4; AreItemsDraggable: false;
+  InfoDisplay: None; DisplayItemQuantity: false; Style: @FilterSlots;
+};
+
+Group {
+  Anchor: (Width: 695, Height: 420);
+  LayoutMode: Top;
+  Group {
+    Anchor: (Height: 388);
+    LayoutMode: Left;
+    Group {
+      Anchor: (Width: 160);
+      Group #WhiteListGroup { Anchor: (Full: 0); LayoutMode: Top;
+        Label { Text: "White List"; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
+        @FilterGrid #WhiteList {}
+      }
+      Group #BlackListGroup { Anchor: (Full: 0); LayoutMode: Top;
+        Label { Text: "Black List"; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
+        @FilterGrid #BlackList {}
+      }
+    }
+    Group { Anchor: (Width: 32); }
+    Group {
+      FlexWeight: 1;
+      LayoutMode: Top;
+      Label { Text: "Inventory"; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
+      Group #PlayerItemsHost { LayoutMode: Top; Anchor: (Height: 216); }
+      Label { Text: "Hotbar"; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
+      Group #PlayerHotbarHost { LayoutMode: Top; Anchor: (Height: 54); }
+    }
+  }
+  Label { Text: "Drag an item into a filter slot. Right-click a filter to clear it."; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
+}

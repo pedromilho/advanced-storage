@@ -114,6 +114,8 @@ public final class NetworkBenches {
         boolean closed,upgrading,scheduled;int remaining;float elapsed;CraftingRecipe queued;ItemContainer ingredients,destination;
         public String status="";
         java.util.function.BooleanSupplier jobAccess=()->true;
+        private boolean freeCraft;
+        private java.util.function.BooleanSupplier freeUpgrade;
         Station(World world,StorageNetwork.Pos pos,short slot,UUID id,ItemStack item,BsonDocument data) {
             this.world=world;this.pos=pos;this.slot=slot;this.id=id;type=type(item);
             bench=data.containsKey("Bench")?BenchBlock.CODEC.decode(data.get("Bench")):new BenchBlock();
@@ -158,6 +160,10 @@ public final class NetworkBenches {
         }
         boolean start(CraftingRecipe recipe,int count,ItemContainer ingredients,ItemContainer destination,
                       java.util.function.BooleanSupplier access) {
+            return start(recipe,count,ingredients,destination,access,false);
+        }
+        boolean start(CraftingRecipe recipe,int count,ItemContainer ingredients,ItemContainer destination,
+                      java.util.function.BooleanSupplier access,boolean free) {
             if(!valid()||!allowed(recipe)||busy()||count<1||count>100||!access.getAsBoolean()) {
                 status="Bench unavailable";
                 return false;
@@ -165,15 +171,16 @@ public final class NetworkBenches {
             var network=StorageNetwork.scan(world,pos);
             if(!network.active()){status="Network offline";return false;}
             boolean salvaging=salvager();
+            free=free&&!salvaging;
             if(!salvaging && (count>1 || craftTime(recipe)<=0)) {
-                return finishCraft(network,recipe,count,ingredients,destination);
+                return finishCraft(network,recipe,count,ingredients,destination,free);
             }
             var stock=network.recipeStock().withInventory(salvaging?null:ingredients);
-            if(stock.availability(CraftingManager.getInputMaterials(recipe),1).craftable()==0) {
+            if(!free && stock.availability(CraftingManager.getInputMaterials(recipe),1).craftable()==0) {
                 status=salvaging?"Item missing":"Missing crafting ingredients";
                 return false;
             }
-            queued=recipe;remaining=count;elapsed=0;this.ingredients=salvaging?null:ingredients;
+            queued=recipe;remaining=count;elapsed=0;this.ingredients=salvaging?null:ingredients;freeCraft=free;
             this.destination=salvaging?null:destination;jobAccess=access;status=salvaging?"Salvaging":"Crafting";
             schedule();return true;
         }
@@ -181,10 +188,10 @@ public final class NetworkBenches {
             var level=salvager()?null:type.getBench().getTierLevel(tier());
             return recipe.getTimeSeconds()*(level==null?1:Math.max(0,1-level.getCraftingTimeReductionModifier()));
         }
-        private boolean finishCraft(StorageNetwork network,CraftingRecipe recipe,int count,ItemContainer ingredients,ItemContainer destination) {
-            var inputs=CraftingManager.getInputMaterials(recipe);
+        private boolean finishCraft(StorageNetwork network,CraftingRecipe recipe,int count,ItemContainer ingredients,ItemContainer destination,boolean free) {
+            List<MaterialQuantity> inputs=free?List.of():CraftingManager.getInputMaterials(recipe);
             var outputs=CraftingManager.getOutputItemStacks(recipe,count);
-            var result=network.craft(inputs,count,outputs,ingredients,destination);
+            var result=network.craft(inputs,count,outputs,free?null:ingredients,destination);
             status=switch(result) {
                 case COMPLETE -> "Craft complete";
                 case OFFLINE -> "Network offline";
@@ -194,19 +201,23 @@ public final class NetworkBenches {
             return result==StorageNetwork.CraftResult.COMPLETE;
         }
         private void clearCraft() {
-            remaining=0;queued=null;ingredients=null;destination=null;jobAccess=()->true;
+            remaining=0;queued=null;ingredients=null;destination=null;freeCraft=false;jobAccess=()->true;
         }
-        public void stop(){clearCraft();upgrading=false;elapsed=0;status="Stopped";save();}
+        public void stop(){clearCraft();upgrading=false;freeUpgrade=null;elapsed=0;status="Stopped";save();}
         public boolean upgrade() {
+            return upgrade(null);
+        }
+        boolean upgrade(java.util.function.BooleanSupplier creativeAccess) {
             if(!valid()||busy())return false;
             var requirement=type.getBench().getUpgradeRequirement(tier());if(requirement==null)return false;
             var network=StorageNetwork.scan(world,pos);
             if(!network.active()){status="Network offline";return false;}
-            if(!network.hasIngredients(upgradeMaterials(requirement))) {
+            if(creativeAccess!=null && !creativeAccess.getAsBoolean()) return false;
+            if(creativeAccess==null && !network.hasIngredients(upgradeMaterials(requirement))) {
                 status="Missing upgrade ingredients";
                 return false;
             }
-            upgrading=true;elapsed=-Math.max(0,requirement.getTimeSeconds());status="Upgrading";save();schedule();return true;
+            freeUpgrade=creativeAccess;upgrading=true;elapsed=-Math.max(0,requirement.getTimeSeconds());status="Upgrading";save();schedule();return true;
         }
         void tick() {
             if(closed||!valid()){closed=true;return;}
@@ -215,7 +226,9 @@ public final class NetworkBenches {
                 elapsed+=.25f;
                 if(elapsed>=0){
                     var requirement=type.getBench().getUpgradeRequirement(tier());upgrading=false;
-                    if(requirement!=null&&net.craft(upgradeMaterials(requirement),List.of(),null)){
+                    var creativeAccess=freeUpgrade;freeUpgrade=null;
+                    if(creativeAccess!=null && !creativeAccess.getAsBoolean()){status="Upgrade cancelled";return;}
+                    if(requirement!=null&&(creativeAccess!=null||net.craft(upgradeMaterials(requirement),List.of(),null))){
                         bench.setTierLevel(tier()+1);status="Upgrade complete";
                         save();
                     }else status="Missing upgrade ingredients";
@@ -228,7 +241,7 @@ public final class NetworkBenches {
                 elapsed+=.25f;
                 if(elapsed<craftTime(queued)) return;
                 if(!salvaging) {
-                    finishCraft(net,queued,1,ingredients,destination);
+                    finishCraft(net,queued,1,ingredients,destination,freeCraft);
                     clearCraft();
                     return;
                 }

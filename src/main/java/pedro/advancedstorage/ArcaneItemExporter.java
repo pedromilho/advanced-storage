@@ -160,13 +160,16 @@ public final class ArcaneItemExporter implements Component<ChunkStore> {
             } else if (targetNetwork.active() && targetNetwork.used() < targetNetwork.capacity()
                 && sendToNetwork(world, sources, targetNetwork, send, receive)) {
                 return;
+            } else if(targetNetwork.standalone() && ArchiveItemGate.transferBetween(world,sources,
+                    remoteEndpoints(world,receiver.position(),targetNetwork,false),id->send.sends(id)&&receive.receives(id))) {
+                return;
             }
         }
     }
 
     private static List<ArchiveItemGate.Endpoint> remoteEndpoints(World world, StorageNetwork.Pos exporter,
                                                                   StorageNetwork network, boolean importing) {
-        if (network.cores > 0 || network.invalid || network.truncated) return List.of();
+        if (!network.standalone()) return List.of();
         var origins = new ArrayList<StorageNetwork.Pos>();
         origins.add(exporter);
         // On the remote side a Gate acts as an adapter. The Exporter channel controls the transfer.
@@ -182,7 +185,7 @@ public final class ArcaneItemExporter implements Component<ChunkStore> {
                 var item = inventory.getItemStack(slot);
                 if (ItemStack.isEmpty(item) || SealData.capacity(item) > 0) continue;
                 String id = item.getItemId();
-                if (!send.sends(id) || !receive.receives(id)) continue;
+                if (!send.sends(id) || !receive.receives(id) || !chest.allows(id)) continue;
                 if (target.deposit(inventory, slot) == 0) return false;
                 StorageNetwork.dirty(world, chest.pos());
                 return true;
@@ -198,9 +201,10 @@ public final class ArcaneItemExporter implements Component<ChunkStore> {
             if (!send.sends(id) || !receive.receives(id)) continue;
             int amount = (int)Math.min(entry.count, entry.template.getItem().getMaxStack());
             for (var chest : chests) {
+                if(!chest.allows(id)) continue;
                 var inventory = chest.inventory();
-                int accepted = inventory.canAddItemStack(entry.template.withQuantity(amount), true, true) ? amount : 1;
-                if (!inventory.canAddItemStack(entry.template.withQuantity(accepted), true, true)) continue;
+                int accepted = inventory.canAddItemStack(entry.template.withQuantity(amount), false, true) ? amount : 1;
+                if (!inventory.canAddItemStack(entry.template.withQuantity(accepted), false, true)) continue;
                 if (StorageNetwork.scan(world, source).withdraw(inventory, entry.template, accepted) == 0) return false;
                 StorageNetwork.dirty(world, chest.pos());
                 return true;

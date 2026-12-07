@@ -22,7 +22,7 @@ final class ItemTransferSettings {
     private String[] receiveFilters = normalize(null);
     private String[] sendFilters = normalize(null);
 
-    private static String[] normalize(String[] values) {
+    static String[] normalize(String[] values) {
         var result = values == null ? new String[SLOTS] : Arrays.copyOf(values, SLOTS);
         for (int i = 0; i < result.length; i++) if (result[i] == null) result[i] = "";
         return result;
@@ -53,12 +53,12 @@ final class ItemTransferSettings {
         return copy;
     }
 
-    private static boolean hasFilter(String[] filters) {
+    static boolean hasFilter(String[] filters) {
         for (String filter : filters) if (!filter.isEmpty()) return true;
         return false;
     }
 
-    private static boolean matches(String[] filters, String itemId) {
+    static boolean matches(String[] filters, String itemId) {
         for (String filter : filters) if (filter.equals(itemId)) return true;
         return false;
     }

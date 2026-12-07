@@ -35,6 +35,8 @@ $C.@Container #CatalogPanel {
       $C.@SecondaryTextButton #Alphabetical { Text: "Alphabetical"; Anchor: (Width: 160); }
       Group { Anchor: (Width: 8); }
       $C.@SecondaryTextButton #Quantity { Text: "Quantity"; Anchor: (Width: 140); }
+      Group { Anchor: (Width: 8); }
+      $C.@SecondaryTextButton #DepositAll { Text: "Deposit All"; Anchor: (Width: 140, Height: 44); }
     }
     Label #Summary { Anchor: (Height: 26); Style: $C.@DefaultLabelStyle; }
     Group {
