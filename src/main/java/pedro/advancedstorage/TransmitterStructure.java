@@ -26,7 +26,6 @@ public final class TransmitterStructure {
     private static final Set<Removal> pending=java.util.concurrent.ConcurrentHashMap.newKeySet();
     private TransmitterStructure() {}
     private static BlockSection section(World w,StorageNetwork.Pos p) {
-        if(p.y()<0||p.y()>=320)return null;
         var ref=w.getChunkStore().getChunkSectionReferenceAtBlock(p.x(),p.y(),p.z());
         return ref==null?null:w.getChunkStore().getStore().getComponent(ref,BlockSection.getComponentType());
     }
@@ -79,7 +78,7 @@ public final class TransmitterStructure {
         @Override public Query<EntityStore> getQuery(){return Query.any();}
         @Override public void handle(int index,ArchetypeChunk<EntityStore> chunk,Store<EntityStore> store,
                 CommandBuffer<EntityStore> commands,BreakBlockEvent event) {
-            if(event.isCancelled()||!part(event.getBlockType().getId()))return;
+            if(event.isCancelled()||!event.getChunkGrid().isMainChunkGrid()||!part(event.getBlockType().getId()))return;
             var world=store.getExternalData().getWorld();var actual=resolve(world,event.getTargetBlock());
             var base=owner(world,actual);event.setCancelled(true);
             var key=new Removal(world,base);if(!pending.add(key))return;
@@ -90,7 +89,7 @@ public final class TransmitterStructure {
         public EnvironmentBreaking(){super(EnvironmentBreakBlockEvent.class);}
         @Override public void handle(Store<ChunkStore> store,
                 CommandBuffer<ChunkStore> commands,EnvironmentBreakBlockEvent event) {
-            if(!part(event.getBlockType().getId()))return;
+            if(!event.getChunkGrid().isMainChunkGrid()||!part(event.getBlockType().getId()))return;
             var world=store.getExternalData().getWorld();var base=owner(world,resolve(world,event.getTargetBlock()));
             boolean hadBase=BASE.equals(id(world,base));var key=new Removal(world,base);
             if(!pending.add(key))return;

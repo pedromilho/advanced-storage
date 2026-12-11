@@ -1,6 +1,8 @@
 package pedro.advancedstorage;
 
 import com.hypixel.hytale.builtin.crafting.component.CraftingManager;
+import com.hypixel.hytale.component.ComponentAccessor;
+import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.*;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.inventory.MaterialQuantity;
@@ -13,6 +15,8 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.WorldChunk;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import com.hypixel.hytale.math.util.ChunkUtil;
 import org.joml.Vector3i;
 import java.util.*;
@@ -39,9 +43,16 @@ public final class StorageNetwork {
     public int cores, conduits;
     public boolean truncated, invalid;
     private StorageNetwork(World world) { this.world=world; }
+
+    // Stored network positions are relative to the main world grid.
+    static boolean isMainSection(ComponentAccessor<ChunkStore> accessor,Ref<ChunkStore> ref) {
+        if(ref==null||!ref.isValid()) return false;
+        var grid=ChunkGrid.getParentChunkGrid(accessor,ref);
+        return grid!=null&&grid.isMainChunkGrid();
+    }
+
     public static Node node(World world,Pos p) {
         var chunks=world.getChunkStore();
-        if(p.y<0 || p.y>=320) return null;
         var ref=chunks.getChunkSectionReferenceAtBlock(p.x,p.y,p.z);
         if(ref==null || !ref.isValid()) return null;
         var section=chunks.getStore().getComponent(ref,BlockSection.getComponentType());

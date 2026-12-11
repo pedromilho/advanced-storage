@@ -121,7 +121,6 @@ final class PipeSource implements Component<ChunkStore>,TransferDirections {
     }
 
     private static BlockType blockAt(World world,StorageNetwork.Pos pos) {
-        if(pos.y()<0||pos.y()>=320) return null;
         var chunks=world.getChunkStore();
         var ref=chunks.getChunkSectionReferenceAtBlock(pos.x(),pos.y(),pos.z());
         var section=ref==null||!ref.isValid()?null:chunks.getStore().getComponent(ref,BlockSection.getComponentType());
@@ -226,7 +225,8 @@ final class PipeSource implements Component<ChunkStore>,TransferDirections {
             if(pipe.elapsed<1) return;
             pipe.elapsed=0;
             var point=new Vector3i();
-            if(!chunk.getComponent(index,BlockModule.BlockStateInfo.getComponentType()).fillWorldPos(commands,point)) return;
+            var state=chunk.getComponent(index,BlockModule.BlockStateInfo.getComponentType());
+            if(!StorageNetwork.isMainSection(commands,state.getSectionRef())||!state.fillWorldPos(commands,point)) return;
             var world=store.getExternalData().getWorld();
             var pos=new StorageNetwork.Pos(point.x,point.y,point.z);
             try {pipe.transfer(world,pos);}

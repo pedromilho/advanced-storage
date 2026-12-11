@@ -12,7 +12,8 @@ VERSION=json.loads((ROOT/'pack/manifest.json').read_text(encoding='utf-8'))['Ver
 NAME=f'advanced-storage-{VERSION}.jar'
 LEGACY=('advanced-storage-0.1.0.zip','advanced-storage-runtime-0.1.0.jar','advanced-storage-0.1.0.jar',
         'advanced-storage-1.0.0.jar','advanced-storage-1.0.1.jar','advanced-storage-1.0.2.jar','advanced-storage-1.0.3.jar',
-        'advanced-storage-1.0.4.jar','advanced-storage-1.0.5.jar','advanced-storage-1.0.6.jar','advanced-storage-1.0.7.jar')
+        'advanced-storage-1.0.4.jar','advanced-storage-1.0.5.jar','advanced-storage-1.0.6.jar','advanced-storage-1.0.7.jar',
+        'advanced-storage-1.1.0.jar')
 
 
 def package():

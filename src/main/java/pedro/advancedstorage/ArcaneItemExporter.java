@@ -224,7 +224,8 @@ public final class ArcaneItemExporter implements Component<ChunkStore> {
             if (exporter.elapsed < 1) return;
             exporter.elapsed = 0;
             var point = new Vector3i();
-            if (!chunk.getComponent(index, BlockModule.BlockStateInfo.getComponentType()).fillWorldPos(commands, point)) return;
+            var state=chunk.getComponent(index,BlockModule.BlockStateInfo.getComponentType());
+            if(!StorageNetwork.isMainSection(commands,state.getSectionRef())||!state.fillWorldPos(commands,point)) return;
             var world = store.getExternalData().getWorld();
             var source = new StorageNetwork.Pos(point.x, point.y, point.z);
             var positions = KNOWN.computeIfAbsent(world, key -> new LinkedHashSet<>());

@@ -19,6 +19,7 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection;
 import com.hypixel.hytale.server.core.universe.world.connectedblocks.ConnectedBlocksUtil.ConnectedBlockResult;
 import com.hypixel.hytale.server.core.universe.world.connectedblocks.config.PatternedConnectedBlockRuleSet;
 import com.hypixel.hytale.server.core.universe.world.connectedblocks.config.rule.ConnectedBlockContext;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkGrid;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import org.joml.Vector3i;
 import org.joml.Vector3ic;
@@ -35,33 +36,33 @@ public final class ConduitConnections extends PatternedConnectedBlockRuleSet {
         BuilderCodec.builder(ConduitConnections.class, ConduitConnections::new, PatternedConnectedBlockRuleSet.CODEC).build();
 
     @Override
-    public Optional<ConnectedBlockResult> getConnectedBlockType(ChunkStore chunks, Vector3ic position, BlockType block,
+    public Optional<ConnectedBlockResult> getConnectedBlockType(ChunkGrid grid, Vector3ic position, BlockType block,
             int rotation, Vector3ic affected, boolean placement) {
         // The native shape table indexes the original blocks, including when the placed block is in its Endpoint state.
         var base=BlockType.getAssetMap().getAsset(shapeId(block));
         if(base==null) return Optional.empty();
-        return desiredShape(chunks,position,base,rotation,affected,placement)
-            .map(result->endpointResult(chunks,position,result));
+        var shape=desiredShape(grid,position,base,rotation,affected,placement);
+        return grid.isMainChunkGrid()?shape.map(result->endpointResult(grid,position,result)):shape;
     }
 
-    private Optional<ConnectedBlockResult> desiredShape(ChunkStore chunks,Vector3ic position,BlockType block,
+    private Optional<ConnectedBlockResult> desiredShape(ChunkGrid grid,Vector3ic position,BlockType block,
             int rotation,Vector3ic affected,boolean placement) {
         var fillers = new HashMap<Vector3i, BlockType>();
         for (var direction : StorageNetwork.DIR) {
             var neighbor = new Vector3i(position).add(direction);
-            var section = sectionAt(chunks, neighbor.x, neighbor.y, neighbor.z);
+            var section = sectionAt(grid, neighbor.x, neighbor.y, neighbor.z);
             if (section == null || section.getFiller(neighbor.x, neighbor.y, neighbor.z) == 0) continue;
-            var base = BlockOperations.resolveBaseBlockPosition(chunks, new BlockPosition(neighbor.x, neighbor.y, neighbor.z));
-            var baseSection = sectionAt(chunks, base.x, base.y, base.z);
+            var base = BlockOperations.resolveBaseBlockPosition(grid, new BlockPosition(neighbor.x, neighbor.y, neighbor.z));
+            var baseSection = sectionAt(grid, base.x, base.y, base.z);
             if (baseSection == null) continue;
             var endpoint = BlockType.getAssetMap().getAsset(baseSection.get(base.x, base.y, base.z));
             if (ArchiveItemGate.isTaggedEndpoint(endpoint)) fillers.put(direction, endpoint);
         }
-        if (fillers.isEmpty()) return super.getConnectedBlockType(chunks, position, block, rotation, affected, placement);
+        if (fillers.isEmpty()) return super.getConnectedBlockType(grid, position, block, rotation, affected, placement);
 
         var rules = getRuleSetAsset();
         if (rules == null || rules.getPatterns() == null) return Optional.empty();
-        var context = new EndpointContext(chunks, this, position, fillers);
+        var context = new EndpointContext(grid, this, position, fillers);
         context.buildQuickAccessRegion();
         var original = RotationTuple.get(rotation);
         for (var pattern : rules.getPatterns()) {
@@ -89,11 +90,11 @@ public final class ConduitConnections extends PatternedConnectedBlockRuleSet {
         return id.startsWith(CONDUIT)?id:null;
     }
 
-    private static ConnectedBlockResult endpointResult(ChunkStore chunks,Vector3ic pos,ConnectedBlockResult result) {
+    private static ConnectedBlockResult endpointResult(ChunkGrid grid,Vector3ic pos,ConnectedBlockResult result) {
         var assets=BlockType.getAssetMap();
         var block=assets.getAsset(result.blockTypeKey());
         String shape=shapeId(block);
-        if(shape==null||!hasEndpoint(chunks,pos.x(),pos.y(),pos.z(),StorageNetwork.conduitPorts(shape,result.rotationIndex())))
+        if(shape==null||!hasEndpoint(grid,pos.x(),pos.y(),pos.z(),StorageNetwork.conduitPorts(shape,result.rotationIndex())))
             return result;
         var variant=block.getBlockForState(ENDPOINT);
         if(variant==null) return result;
@@ -102,18 +103,18 @@ public final class ConduitConnections extends PatternedConnectedBlockRuleSet {
         return endpoint;
     }
 
-    private static boolean hasEndpoint(ChunkStore chunks,int x,int y,int z,int ports) {
+    private static boolean hasEndpoint(ChunkGrid grid,int x,int y,int z,int ports) {
         for(int face=0;face<StorageNetwork.DIR.length;face++) {
             if((ports&(1<<face))==0) continue;
             var direction=StorageNetwork.DIR[face];
             int nx=x+direction.x,ny=y+direction.y,nz=z+direction.z;
-            var section=sectionAt(chunks,nx,ny,nz);
+            var section=sectionAt(grid,nx,ny,nz);
             if(section==null) continue;
             int id=section.get(nx,ny,nz);
             if(id==BlockType.EMPTY_ID) continue;
             if(section.getFiller(nx,ny,nz)!=0) {
-                var base=BlockOperations.resolveBaseBlockPosition(chunks,new BlockPosition(nx,ny,nz));
-                section=sectionAt(chunks,base.x,base.y,base.z);
+                var base=BlockOperations.resolveBaseBlockPosition(grid,new BlockPosition(nx,ny,nz));
+                section=sectionAt(grid,base.x,base.y,base.z);
                 if(section==null) continue;
                 id=section.get(base.x,base.y,base.z);
             }
@@ -136,8 +137,8 @@ public final class ConduitConnections extends PatternedConnectedBlockRuleSet {
         @Override public void onEntityRemove(Ref<ChunkStore> ref,RemoveReason reason,Store<ChunkStore> store,CommandBuffer<ChunkStore> commands) {}
 
         private static void refresh(ChunkStore chunks,Ref<ChunkStore> ref) {
-            if(!ref.isValid()) return;
             var store=chunks.getStore();
+            if(!StorageNetwork.isMainSection(store,ref)) return;
             var section=store.getComponent(ref,ChunkSection.getComponentType());
             var blocks=store.getComponent(ref,BlockSection.getComponentType());
             if(section==null||blocks==null) return;
@@ -156,7 +157,6 @@ public final class ConduitConnections extends PatternedConnectedBlockRuleSet {
             }
             if(endpoint[0]) for(var dir:StorageNetwork.DIR) {
                 int nx=x+dir.x*ChunkUtil.SIZE,ny=y+dir.y*ChunkUtil.SIZE,nz=z+dir.z*ChunkUtil.SIZE;
-                if(ny<0||ny>=320) continue;
                 var adjacent=chunks.getChunkSectionReferenceAtBlock(nx,ny,nz);
                 if(adjacent==null||!adjacent.isValid()) continue;
                 var neighbor=store.getComponent(adjacent,BlockSection.getComponentType());
@@ -189,10 +189,9 @@ public final class ConduitConnections extends PatternedConnectedBlockRuleSet {
         return Optional.of(new ConnectedBlockResult(block.getId(), RotationTuple.compose(rotation, relative).index()));
     }
 
-    private static BlockSection sectionAt(ChunkStore chunks, int x, int y, int z) {
-        if (y < 0 || y >= 320) return null;
-        var ref = chunks.getChunkSectionReferenceAtBlock(x, y, z);
-        return ref == null || !ref.isValid() ? null : chunks.getStore().getComponent(ref, BlockSection.getComponentType());
+    private static BlockSection sectionAt(ChunkGrid grid, int x, int y, int z) {
+        var ref = grid.getChunkSectionReferenceAtBlock(x, y, z);
+        return ref == null || !ref.isValid() ? null : grid.getStore().getComponent(ref, BlockSection.getComponentType());
     }
 
     private static final class EndpointContext extends ConnectedBlockContext {
@@ -200,9 +199,9 @@ public final class ConduitConnections extends PatternedConnectedBlockRuleSet {
         private final Vector3i offset = new Vector3i();
         private RotationTuple rotation = RotationTuple.NONE;
 
-        EndpointContext(ChunkStore chunks, PatternedConnectedBlockRuleSet rules, Vector3ic position,
+        EndpointContext(ChunkGrid grid, PatternedConnectedBlockRuleSet rules, Vector3ic position,
                         Map<Vector3i, BlockType> fillers) {
-            super(chunks, rules, position, RotationTuple.NONE);
+            super(grid, rules, position, RotationTuple.NONE);
             this.fillers = fillers;
         }
 

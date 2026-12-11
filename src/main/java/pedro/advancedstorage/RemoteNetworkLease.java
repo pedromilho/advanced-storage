@@ -27,11 +27,12 @@ final class RemoteNetworkLease implements AutoCloseable {
         if(closed||!session.valid(player)){close();ready.complete(this);return;}
         if(pending.isEmpty()||visited.size()>=4096){ready.complete(this);return;}
         var step=pending.removeFirst();var p=step.pos();
-        if(p.y()<0||p.y()>=320||visited.contains(p)){world.execute(this::next);return;}
+        var grid=world.getChunkStore();
+        if(visited.contains(p)||!grid.canContainSection(p.x()>>5,p.y()>>5,p.z()>>5)){world.execute(this::next);return;}
         String key=(p.x()>>5)+":"+(p.y()>>5)+":"+(p.z()>>5);
         var existing=pins.get(key);
         if(existing!=null){visit(step);world.execute(this::next);return;}
-        world.getChunkStore().getChunkSectionReferenceAtBlockAsync(p.x(),p.y(),p.z()).whenComplete((ref,error)->world.execute(()->{
+        grid.getChunkSectionReferenceAtBlockAsync(p.x(),p.y(),p.z()).whenComplete((ref,error)->world.execute(()->{
             if(closed)return;
             if(error!=null){close();ready.completeExceptionally(error);return;}
             if(ref!=null&&ref.isValid()) {

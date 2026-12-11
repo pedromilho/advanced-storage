@@ -1,8 +1,8 @@
+$Grid = "Library/ItemGridStyles.ui";
 $C = "../Common.ui";
-@FilterSlots = ItemGridStyle(SlotSize: 36, SlotIconSize: 32, SlotSpacing: 4, SlotBackground: "../Common/BlockSelectorSlotBackground.png");
 @FilterGrid = ItemGrid {
   Anchor: (Height: 360); SlotsPerRow: 4; AreItemsDraggable: false;
-  InfoDisplay: None; DisplayItemQuantity: false; Style: @FilterSlots;
+  InfoDisplay: None; DisplayItemQuantity: false; Style: $Grid.@FilterSlots;
 };
 
 Group {

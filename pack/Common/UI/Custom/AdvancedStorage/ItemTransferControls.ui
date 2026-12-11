@@ -1,5 +1,5 @@
+$Grid = "Library/ItemGridStyles.ui";
 $C = "../Common.ui";
-@FilterSlots = ItemGridStyle(SlotSize: 36, SlotIconSize: 32, SlotSpacing: 4, SlotBackground: "../Common/BlockSelectorSlotBackground.png");
 
 Group {
   Anchor: (Height: 388);
@@ -41,14 +41,14 @@ Group {
     Anchor: (Width: 160);
     LayoutMode: Top;
     Label { Text: "Receive Filters"; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
-    ItemGrid #ReceiveGrid { Anchor: (Height: 360); SlotsPerRow: 4; AreItemsDraggable: false; InfoDisplay: None; DisplayItemQuantity: false; Style: @FilterSlots; }
+    ItemGrid #ReceiveGrid { Anchor: (Height: 360); SlotsPerRow: 4; AreItemsDraggable: false; InfoDisplay: None; DisplayItemQuantity: false; Style: $Grid.@FilterSlots; }
   }
   Group { Anchor: (Width: 20); }
   Group {
     Anchor: (Width: 160);
     LayoutMode: Top;
     Label { Text: "Send Filters"; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
-    ItemGrid #SendGrid { Anchor: (Height: 360); SlotsPerRow: 4; AreItemsDraggable: false; InfoDisplay: None; DisplayItemQuantity: false; Style: @FilterSlots; }
+    ItemGrid #SendGrid { Anchor: (Height: 360); SlotsPerRow: 4; AreItemsDraggable: false; InfoDisplay: None; DisplayItemQuantity: false; Style: $Grid.@FilterSlots; }
   }
   Group { Anchor: (Width: 28); }
   Group {

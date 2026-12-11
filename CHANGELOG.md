@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Updated to Hytale 0.8.0 and adapted conduit connections to the new chunk grid API.
+
 ## 1.1.0
 
 - Runic Conduits, Archive Item Gates, and Arcane Item Exporters can move items without a storage network.

@@ -1,7 +1,6 @@
+$Grid = "Library/ItemGridStyles.ui";
 $C = "../Common.ui";
 $Tabs = "RecipeCategoryTab.ui";
-@StorageSlots = ItemGridStyle(SlotSize: 56, SlotIconSize: 48, SlotSpacing: 4, SlotBackground: "../Common/BlockSelectorSlotBackground.png");
-@PlayerSlots = ItemGridStyle(SlotSize: 48, SlotIconSize: 44, SlotSpacing: 4, SlotBackground: "../Common/BlockSelectorSlotBackground.png");
 
 Group #StorageRoot {
 $C.@PageOverlay {}
@@ -135,7 +134,7 @@ $C.@Container #CatalogPanel {
         }
           Group #StoredHost { Anchor: (Top: 0, Left: 0, Width: 554, Height: 416);
             Group #StoredCanvas { Anchor: (Left: 0, Top: 0, Width: 536, Height: 416);
-              ItemGrid #Stored { Anchor: (Full: 0); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; ShowScrollbar: false; HitTestVisible: true; TextTooltipShowDelay: 0.15; Style: @StorageSlots; }
+              ItemGrid #Stored { Anchor: (Full: 0); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; ShowScrollbar: false; HitTestVisible: true; TextTooltipShowDelay: 0.15; Style: $Grid.@StorageSlots; }
             }
           }
           Group #RowControls { Visible: false; Anchor: (Left: 544, Top: 0, Width: 10, Height: 416); LayoutMode: Top; }
@@ -146,11 +145,11 @@ $C.@Container #CatalogPanel {
         FlexWeight: 1; LayoutMode: Top;
         Label { Text: "Inventory"; Anchor: (Height: 28); Style: $C.@DefaultLabelStyle; }
         Group #InventoryHost { Anchor: (Height: 208); LayoutMode: Top;
-ItemGrid #Inventory { Anchor: (Height: 208); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; Style: @PlayerSlots; }
+ItemGrid #Inventory { Anchor: (Height: 208); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; Style: $Grid.@CatalogPlayerSlots; }
 }
         Label { Text: "Hotbar"; Anchor: (Height: 26); Style: $C.@DefaultLabelStyle; }
         Group #HotbarHost { Anchor: (Height: 48); LayoutMode: Top;
-ItemGrid #Hotbar { Anchor: (Height: 48); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; Style: @PlayerSlots; }
+ItemGrid #Hotbar { Anchor: (Height: 48); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; Style: $Grid.@CatalogPlayerSlots; }
 }
         Group #BenchesGroup { LayoutMode: Top; Anchor: (Height: 186);
           Group { Anchor: (Height: 38); }
@@ -171,7 +170,7 @@ ItemGrid #Hotbar { Anchor: (Height: 48); SlotsPerRow: 9; AreItemsDraggable: true
           Group #BackpackHost { FlexWeight: 1; LayoutMode: Top;
 ItemGrid #Backpack {
             FlexWeight: 1; SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None;
-            ShowScrollbar: true; ScrollbarStyle: $C.@DefaultScrollbarStyle; Style: @PlayerSlots;
+            ShowScrollbar: true; ScrollbarStyle: $C.@DefaultScrollbarStyle; Style: $Grid.@CatalogPlayerSlots;
           }
 }
         }

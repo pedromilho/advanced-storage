@@ -22,14 +22,6 @@
     },
     "TextureComputedColor": "#E4DCD4"
   },
-  "ResourceTypes": [
-    {
-      "Id": "Rock"
-    },
-    {
-      "Id": "AdvancedStorage_Cobble"
-    }
-  ],
   "IconProperties": {
     "Scale": 0.58823,
     "Rotation": [
@@ -41,5 +33,10 @@
       0,
       -13.5
     ]
-  }
+  },
+  "ResourceTypes": [
+    {
+      "Id": "AdvancedStorage_Cobble"
+    }
+  ]
 }

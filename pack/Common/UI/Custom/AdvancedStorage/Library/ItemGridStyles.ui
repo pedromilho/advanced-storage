@@ -1,0 +1,22 @@
+@SlotBackground = "../../Common/BlockSelectorSlotBackground.png";
+@CooldownOverlay = PatchStyle(Color: #0d1520(0.68));
+
+@FilterSlots = ItemGridStyle(
+  SlotSize: 36, SlotIconSize: 32, SlotSpacing: 4,
+  SlotBackground: @SlotBackground, CooldownOverlay: @CooldownOverlay
+);
+
+@CatalogPlayerSlots = ItemGridStyle(
+  SlotSize: 48, SlotIconSize: 44, SlotSpacing: 4,
+  SlotBackground: @SlotBackground, CooldownOverlay: @CooldownOverlay
+);
+
+@TransferPlayerSlots = ItemGridStyle(
+  SlotSize: 50, SlotIconSize: 46, SlotSpacing: 4,
+  SlotBackground: @SlotBackground, CooldownOverlay: @CooldownOverlay
+);
+
+@StorageSlots = ItemGridStyle(
+  SlotSize: 56, SlotIconSize: 48, SlotSpacing: 4,
+  SlotBackground: @SlotBackground, CooldownOverlay: @CooldownOverlay
+);

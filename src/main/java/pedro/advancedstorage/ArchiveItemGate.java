@@ -250,7 +250,6 @@ public final class ArchiveItemGate implements Component<ChunkStore>,TransferDire
     }
 
     static Endpoint endpointAt(World world,StorageNetwork.Pos neighbor,boolean importing) {
-        if (neighbor.y() < 0 || neighbor.y() >= 320) return null;
         var chunks = world.getChunkStore();
         var section = chunks.getChunkSectionReferenceAtBlock(neighbor.x(), neighbor.y(), neighbor.z());
         if (section == null || !section.isValid()) return null;
@@ -333,7 +332,8 @@ public final class ArchiveItemGate implements Component<ChunkStore>,TransferDire
             if(gate.transferTimer<1) return;
             gate.transferTimer=0;
             var point=new Vector3i();
-            if(!chunk.getComponent(index,BlockModule.BlockStateInfo.getComponentType()).fillWorldPos(commands,point)) return;
+            var state=chunk.getComponent(index,BlockModule.BlockStateInfo.getComponentType());
+            if(!StorageNetwork.isMainSection(commands,state.getSectionRef())||!state.fillWorldPos(commands,point)) return;
             var world=store.getExternalData().getWorld();
             var pos=new StorageNetwork.Pos(point.x,point.y,point.z);
             var node=StorageNetwork.node(world,pos);
