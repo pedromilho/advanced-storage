@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+- Updated to Hytale 0.8.2.
+- Changed the author credit to mil.
+
 ## 1.1.1
 
 - Updated to Hytale 0.8.0 and adapted conduit connections to the new chunk grid API.

@@ -8,9 +8,10 @@ import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayer
 import com.hypixel.hytale.server.core.command.system.arguments.system.RequiredArg;
 import com.hypixel.hytale.server.core.command.system.arguments.types.ArgTypes;
 import com.hypixel.hytale.server.core.asset.type.item.config.*;
-import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
+import com.hypixel.hytale.server.core.permissions.provider.HytalePermissionsProvider;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
@@ -24,7 +25,7 @@ public final class IngredientsCommand extends AbstractPlayerCommand {
     private final RequiredArg<String> target;
     public IngredientsCommand() {
         super("advancedstorage","Receive the ingredients for one Advanced Storage craft");
-        setPermissionGroup(com.hypixel.hytale.protocol.GameMode.Creative);
+        setPermissionGroups(HytalePermissionsProvider.GROUP_WORLD_EDITOR);
         target=withRequiredArg("item","Item to craft: "+String.join(", ",OPTIONS),ArgTypes.STRING);
     }
     public static String resolve(String name) {
@@ -77,11 +78,10 @@ public final class IngredientsCommand extends AbstractPlayerCommand {
     }
     @Override protected void execute(CommandContext context,Store<EntityStore> store,Ref<EntityStore> ref,
                                      PlayerRef playerRef,World world) {
-        var player=store.getComponent(ref,Player.getComponentType());
-        if(player==null) return;
         try {
             var ingredients=ingredients(context.get(target));
-            if(!give(player.getInventory().getCombinedBackpackStorageHotbar(),ingredients)) {
+            var inventory=InventoryComponent.getCombined(store,ref,InventoryComponent.BACKPACK_STORAGE_HOTBAR);
+            if(!give(inventory,ingredients)) {
                 context.sendMessage(Message.raw("Not enough inventory space for the ingredients."));return;
             }
             context.sendMessage(Message.raw("Received crafting ingredients for "+resolve(context.get(target))+
