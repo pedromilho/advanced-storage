@@ -1,10 +1,10 @@
 {
   "Group": "Pedro",
   "Name": "AdvancedStorage",
-  "Version": "1.1.2",
+  "Version": "1.1.3",
   "Description": "Arcane storage networks for Hytale with remote access, crafting, and item transfers.",
   "Authors": [{ "Name": "mil" }],
-  "ServerVersion": "=0.8.2",
+  "ServerVersion": "=0.8.3",
   "Dependencies": {},
   "OptionalDependencies": { "Pedro:Advanced Equivalency": "*" },
   "DisabledByDefault": false,

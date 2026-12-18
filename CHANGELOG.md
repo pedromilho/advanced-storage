@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- Updated to Hytale 0.8.3.
+
 ## 1.1.2
 
 - Updated to Hytale 0.8.2.
