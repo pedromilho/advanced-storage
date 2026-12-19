@@ -1,5 +1,13 @@
 @SlotBackground = "../../Common/BlockSelectorSlotBackground.png";
 @CooldownOverlay = PatchStyle(Color: #0d1520(0.68));
+@SlotCommon = PatchStyle(TexturePath: "Quality/SlotCommon.png");
+@SlotDeveloper = PatchStyle(TexturePath: "Quality/SlotDeveloper.png");
+@SlotEpic = PatchStyle(TexturePath: "Quality/SlotEpic.png");
+@SlotJunk = PatchStyle(TexturePath: "Quality/SlotJunk.png");
+@SlotLegendary = PatchStyle(TexturePath: "Quality/SlotLegendary.png");
+@SlotRare = PatchStyle(TexturePath: "Quality/SlotRare.png");
+@SlotTool = PatchStyle(TexturePath: "Quality/SlotTool.png");
+@SlotUncommon = PatchStyle(TexturePath: "Quality/SlotUncommon.png");
 
 @FilterSlots = ItemGridStyle(
   SlotSize: 36, SlotIconSize: 32, SlotSpacing: 4,

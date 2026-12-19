@@ -468,9 +468,8 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
             var cell=cells[i];
             if(cell==null) slot.setBackground(EMPTY_RECIPE_SLOT);
             else {
-                // CustomUI previews cannot decode server-side recipe metadata such as BlockState.
                 var stack=NetworkBenches.recipeIcon(cell.entry().recipe(),salvager);
-                slot.setItemStack(stack.withMetadata((org.bson.BsonDocument)null));
+                ItemPreview.set(slot,stack,stack.getQuantity());
                 slot.setItemUncraftable(cell.state()==CatalogRecipeLayout.State.UNAVAILABLE);
                 slot.setActivatable(true);
                 previews[i]=stack;
@@ -749,17 +748,17 @@ public final class CatalogSettingsPage extends InteractiveCustomUIPage<CatalogIn
             if(grid==CatalogGestures.BENCHES) flag(commands,"#BenchGhosts["+i+"].Visible",ItemStack.isEmpty(stack));
             var display=new ItemGridSlot();
             if(!ItemStack.isEmpty(stack)) {
-                var preview=stack.withMetadata((org.bson.BsonDocument)null);
+                int quantity=stack.getQuantity();
                 if(totals!=null) {
                     long count=totalsByItem.getOrDefault(stack.getItemId(),List.of()).stream()
                         .filter(e->e.template.isStackableWith(stack)).mapToLong(e->e.count).sum();
                     if(count>0) {
                         // The UI shows the total while the native container supplies one stack per transfer.
-                        preview=preview.withQuantity((int)Math.min(count,Integer.MAX_VALUE));
+                        quantity=(int)Math.min(count,Integer.MAX_VALUE);
                         display.setDescription(String.format(Locale.US,"%,d stored.",count));
                     }
                 }
-                display.setItemStack(preview);
+                ItemPreview.set(display,stack,quantity);
             }
             display.setActivatable(true);
             slots[i]=display;

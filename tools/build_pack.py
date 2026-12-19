@@ -230,7 +230,7 @@ def main():
     args = parser.parse_args()
     if args.install_to:
         parser.error('Install the unified mod with tools/build_runtime.ps1 -InstallTo instead.')
-    from crafting import apply_recipes
+    from crafting import ASSETS, apply_recipes
     apply_recipes()
     from prepare_tooltip_assets import prepare_tooltip_assets
     prepare_tooltip_assets()
@@ -297,6 +297,14 @@ def main():
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
         for path in sorted(staged):
             z.write(path, path.relative_to(pack).as_posix())
+        # CustomUI resolves grid backgrounds relative to the style document.
+        library = 'Common/UI/Custom/AdvancedStorage/Library'
+        with zipfile.ZipFile(ASSETS) as native:
+            for line in (pack/library/'ItemGridStyles.ui').read_text().splitlines():
+                if 'TexturePath: "Quality/' in line:
+                    texture = line.split('"')[1]
+                    source = 'Common/UI/ItemQualities/Slots/' + Path(texture).stem + '@2x.png'
+                    z.writestr(f'{library}/{texture}', native.read(source))
     print(f'Exported {len(models)} models, including Arcane Core, without changing authored physical sizes.')
     print(f'Pack: {archive}')
 

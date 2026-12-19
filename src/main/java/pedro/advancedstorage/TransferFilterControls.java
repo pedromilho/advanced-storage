@@ -163,7 +163,8 @@ final class TransferFilterControls {
     }
 
     static ItemGridSlot slot(ItemStack item) {
-        var slot=new ItemGridSlot(ItemStack.isEmpty(item)?null:item.withMetadata((org.bson.BsonDocument)null));
+        var slot=new ItemGridSlot();
+        if(!ItemStack.isEmpty(item)) ItemPreview.set(slot,item,item.getQuantity());
         slot.setActivatable(true);
         return slot;
     }

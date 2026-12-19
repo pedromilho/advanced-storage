@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.4
+
+- Fixed a disconnect when opening storage interfaces with items that have custom quality levels.
+- Fixed incorrect rarity colors for those items.
+
 ## 1.1.3
 
 - Updated to Hytale 0.8.3.
