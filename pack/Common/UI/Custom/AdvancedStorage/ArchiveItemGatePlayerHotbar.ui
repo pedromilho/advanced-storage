@@ -1,2 +1,0 @@
-$Grid = "Library/ItemGridStyles.ui";
-ItemGrid #PlayerHotbar { Anchor: (Height: 54); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; Style: $Grid.@TransferPlayerSlots; }

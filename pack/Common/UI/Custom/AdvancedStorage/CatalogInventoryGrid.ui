@@ -1,4 +1,0 @@
-$Grid = "Library/ItemGridStyles.ui";
-$C = "../Common.ui";
-
-ItemGrid #Inventory { Anchor: (Height: 208); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; Style: $Grid.@CatalogPlayerSlots; }

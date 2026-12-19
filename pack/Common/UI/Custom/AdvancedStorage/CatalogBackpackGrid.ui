@@ -1,7 +1,0 @@
-$Grid = "Library/ItemGridStyles.ui";
-$C = "../Common.ui";
-
-ItemGrid #Backpack {
-            FlexWeight: 1; SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None;
-            ShowScrollbar: true; ScrollbarStyle: $C.@DefaultScrollbarStyle; Style: $Grid.@CatalogPlayerSlots;
-          }

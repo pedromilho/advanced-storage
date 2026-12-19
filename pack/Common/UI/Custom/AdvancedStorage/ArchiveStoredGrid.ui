@@ -1,4 +1,0 @@
-$Grid = "Library/ItemGridStyles.ui";
-$C = "../Common.ui";
-
-ItemGrid #Stored { Anchor: (Width: 300, Height: 64); SlotsPerRow: 5; AreItemsDraggable: true; InfoDisplay: None; Style: $Grid.@StorageSlots; }

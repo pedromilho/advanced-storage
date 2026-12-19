@@ -1,7 +1,0 @@
-Group {
-  FlexWeight: 1;
-  Button #Jump {
-    Anchor: (Full: 0);
-    Style: (Default: (Background: #000000(0.0)));
-  }
-}

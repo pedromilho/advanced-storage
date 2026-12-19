@@ -1,18 +1,8 @@
-build/
-dist/
-.runtime/
-__pycache__/
-*.pyc
-/telemetry/
-/asset-validation.log
-
-# Local design exports and unpacked delivery bundles
-/recipes/*.af
-/recipes/*.jpg
-/docs/network-guide/original-assets/
-/docs/network-guide/advanced-storage-assets-original/
-/docs/network-guide/references/
-/docs/network-guide/*.zip
-
-# Temporary design lock files
-*.af~lock~
+# Only publish Java sources and repository metadata.
+/*
+!/.gitignore
+!/LICENSE
+!/src/
+/src/**
+!/src/**/
+!/src/**/*.java

@@ -1,4 +1,0 @@
-$Grid = "ItemGridStyles.ui";
-$C = "../../Common.ui";
-@EmptyRecipeSlot = PatchStyle(TexturePath: "EmptyRecipeSlot.png");
-ItemGrid #Recipes { Anchor: (Full: 0); SlotsPerRow: 9; AreItemsDraggable: false; InfoDisplay: None; ShowScrollbar: false; Style: $Grid.@StorageSlots; }

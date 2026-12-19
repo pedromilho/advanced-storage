@@ -1,4 +1,0 @@
-$Grid = "Library/ItemGridStyles.ui";
-$C = "../Common.ui";
-
-ItemGrid #Hotbar { Anchor: (Height: 56); SlotsPerRow: 9; AreItemsDraggable: true; InfoDisplay: None; Style: $Grid.@StorageSlots; }
